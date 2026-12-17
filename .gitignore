@@ -1,0 +1,7 @@
+# Separate Git repositories (managed independently on GitHub)
+caterpro-client/
+caterpro-server/
+
+# OS hidden files (Windows/Mac)
+.DS_Store
+Thumbs.db
