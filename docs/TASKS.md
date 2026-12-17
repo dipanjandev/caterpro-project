@@ -1,7 +1,7 @@
 # CaterPro - Development Milestones & Tasks
 
 ## Milestone 1: Project Setup, Auth & RBAC
-- [ ] Setup Express + TypeScript + Mongoose (MongoDB) backend in `caterpro-server/` (port `5000`, modular `*.route.ts`, `*.controller.ts`, `*.service.ts` structure) and Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui frontend in `caterpro-client/` (port `3000`), configured as separate Git repositories.
+- [ ] Setup Express + TypeScript + Mongoose (MongoDB) backend in `caterpro-server/` (port `5000`, modular `*.route.ts`, `*.controller.ts`, `*.service.ts` structure) and Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui frontend in `caterpro-client/` (port `3000`) inside the single `caterpro-project` repository.
 - [ ] Configure `.env` files securely on both client and server (CORS ready for production).
 - [ ] Integrate BetterAuth with MongoDB adapter, Google social login, and JWT plugin.
 - [ ] Implement reusable `verifyAuth` (verifying BetterAuth JWT tokens via JWKS using `jose`) and `requireRole(allowedRoles)` middleware on Express backend.
@@ -36,4 +36,4 @@
 - [ ] Manager Dashboard sub-routes: `/dashboard/manager` (Overview), `/dashboard/manager/packages`, `/dashboard/manager/bookings`, `/dashboard/manager/events`, `/dashboard/manager/payments`, `/dashboard/manager/profile`.
 - [ ] Admin Dashboard sub-routes: `/dashboard/admin` (Overview), `/dashboard/admin/managers`, `/dashboard/admin/customers`, `/dashboard/admin/packages`, `/dashboard/admin/categories`, `/dashboard/admin/bookings`, `/dashboard/admin/transactions`.
 - [ ] Dashboard & UI Polish: Responsive sidebar/header, charts, tables, loading skeletons, empty states, confirmation dialogs, and toast notifications across all dashboards.
-- [ ] Final production check (refresh on private routes, CORS, 20+ client commits, 12+ server commits, complete `README.md`).
+- [ ] Final production check (refresh on private routes, CORS, 32+ total commits across client & server, complete `README.md`).

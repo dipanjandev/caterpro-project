@@ -1,7 +1,15 @@
-# Separate Git repositories (managed independently on GitHub)
-caterpro-client/
-caterpro-server/
+# Dependencies & build outputs
+node_modules/
+dist/
+.next/
+out/
 
-# OS hidden files (Windows/Mac)
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Logs & OS hidden files
+*.log
 .DS_Store
 Thumbs.db
