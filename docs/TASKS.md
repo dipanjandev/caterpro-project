@@ -1,10 +1,10 @@
 # CaterPro - Development Milestones & Tasks
 
 ## Milestone 1: Project Setup, Auth & RBAC
-- [ ] Setup Express + TypeScript + MongoDB backend and Next.js App Router + TypeScript + Tailwind frontend.
+- [ ] Setup Express + TypeScript + Mongoose (MongoDB) backend in `caterpro-server/` (port `5000`, modular `*.route.ts`, `*.controller.ts`, `*.service.ts` structure) and Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui frontend in `caterpro-client/` (port `3000`), configured as separate Git repositories.
 - [ ] Configure `.env` files securely on both client and server (CORS ready for production).
 - [ ] Integrate BetterAuth with MongoDB adapter, Google social login, and JWT plugin.
-- [ ] Implement reusable `verifyAuth` and `requireRole(allowedRoles)` middleware on Express backend.
+- [ ] Implement reusable `verifyAuth` (verifying BetterAuth JWT tokens via JWKS using `jose`) and `requireRole(allowedRoles)` middleware on Express backend.
 
 ## Milestone 2: Core Backend CRUD & Public Filtering
 - [ ] Admin Categories CRUD APIs (`/api/categories`).
@@ -24,7 +24,7 @@
 - [ ] Customer review submission after completed event and public endpoints to display package reviews & home testimonials.
 - [ ] MongoDB Aggregation Pipeline endpoints for Customer, Manager, and Admin dashboard statistics.
 
-## Milestone 5: AI Catering Assistant
+## Milestone 5: AI Catering Assistant (Final Phase)
 - [ ] Build `POST /api/ai/chat` using `@google/genai` grounded strictly in real MongoDB package data.
 - [ ] Build the conversational CaterPro Assistant UI widget with loading states and error handling.
 

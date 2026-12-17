@@ -9,8 +9,7 @@
 ## Live Links & Repositories
 
 - **Live Application:** `TBD (Deployment Pending)`
-- **Client Repository:** `TBD`
-- **Server Repository:** `TBD`
+- **Repository (Monorepo):** [dipanjandev/caterpro-project](https://github.com/dipanjandev/caterpro-project) (`caterpro-client/` & `caterpro-server/`)
 
 ---
 
@@ -51,13 +50,13 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 
 ### Frontend
 - **Framework:** `next` (Next.js App Router), `react`, `typescript`
-- **Styling & UI:** `tailwindcss`, `shadcn/ui` (or HeroUI / DaisyUI), `framer-motion`
+- **Styling & UI:** `tailwindcss`, `shadcn/ui`, `framer-motion`
 - **Auth Client:** `better-auth`
 
 ### Backend
 - **Runtime & Server:** `express`, `typescript`, `cors`, `dotenv`
-- **Database & Validation:** `mongodb` / `mongoose`, `zod`
-- **Auth & Security:** `better-auth` (MongoDB Adapter + JWT Plugin)
+- **Database & Validation:** `mongoose` (MongoDB), `zod` — modular `*.route.ts`, `*.controller.ts`, `*.service.ts` architecture
+- **Auth & Security:** `better-auth` (MongoDB Adapter + JWT Plugin), `jose` (JWKS verification on Express)
 - **Payments:** SSLCommerz / `stripe`
 - **AI Integration:** `@google/genai`
 
@@ -95,7 +94,7 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 - [ ] **Milestone 2:** Categories & Packages CRUD (Embedded Menus) + Public Filtering API
 - [ ] **Milestone 3:** Booking Workflow, Status Transitions & Server-Side Calculations
 - [ ] **Milestone 4:** Payment Integration (Pay After Completion), Reviews & Aggregation Analytics
-- [ ] **Milestone 5:** AI Catering Assistant (`@google/genai`) & Chat UI Widget
+- [ ] **Milestone 5:** AI Catering Assistant (`@google/genai`) & Chat UI Widget *(Final Phase)*
 - [ ] **Milestone 6:** Public Pages, 18 Role-Based Dashboard Routes, Polish & Production Deployment
 
 ---
@@ -103,5 +102,5 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 ## Project Documentation
 
 - [GEMINI.md](./GEMINI.md) — Engineering rules, business constraints, and coding standards
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Stakeholder roles, MongoDB schema design, and technical flows
-- [TASKS.md](./TASKS.md) — Step-by-step milestone checklist
+- [ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Stakeholder roles, MongoDB schema design, and technical flows
+- [TASKS.md](./docs/TASKS.md) — Step-by-step milestone checklist

@@ -1,11 +1,12 @@
 # CaterPro - AI Agent Coding Rules & Guidelines
 
 ## 1. Tech Stack & Architecture
-- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui (or HeroUI/DaisyUI), Framer Motion.
-- **Backend:** Express.js, TypeScript, MongoDB (with Mongoose or native MongoDB driver), Zod for validation.
-- **Auth:** BetterAuth with MongoDB adapter and JWT plugin (roles: `customer`, `manager`, `admin`).
+- **Workspace & Repositories:** Frontend lives in `caterpro-client/` (port `3000`) and backend lives in `caterpro-server/` (port `5000`), managed as separate Git repositories with independent commit histories (20+ client commits, 12+ server commits; avoid nested `.git` conflicts in root `caterpro-project/`).
+- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, Framer Motion.
+- **Backend:** Express.js, TypeScript, MongoDB with Mongoose (modular per-feature structure: `*.route.ts`, `*.controller.ts`, `*.service.ts`), Zod for validation.
+- **Auth:** BetterAuth with MongoDB adapter and JWT plugin (verified on Express via JWKS using `jose`; roles: `customer`, `manager`, `admin`).
 - **Payments:** SSLCommerz (or Stripe) — strictly Pay After Service Completion.
-- **AI:** `@google/genai` (Gemini API) for the "CaterPro Assistant" chatbot (keys strictly on the backend).
+- **AI:** `@google/genai` (Gemini API) for the "CaterPro Assistant" chatbot (keys strictly on the backend; implemented in the final phase).
 
 ## 2. Core Business Rules (Strictly Enforce)
 - **No Negotiation / No Partial Payment:** Every package has a fixed `pricePerPerson`. Customers pay the full amount in a single transaction.
