@@ -1,0 +1,32 @@
+# CaterPro - AI Agent Coding Rules & Guidelines
+
+## 1. Tech Stack & Architecture
+- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui (or HeroUI/DaisyUI), Framer Motion.
+- **Backend:** Express.js, TypeScript, MongoDB (with Mongoose or native MongoDB driver), Zod for validation.
+- **Auth:** BetterAuth with MongoDB adapter and JWT plugin (roles: `customer`, `manager`, `admin`).
+- **Payments:** SSLCommerz (or Stripe) — strictly Pay After Service Completion.
+- **AI:** `@google/genai` (Gemini API) for the "CaterPro Assistant" chatbot (keys strictly on the backend).
+
+## 2. Core Business Rules (Strictly Enforce)
+- **No Negotiation / No Partial Payment:** Every package has a fixed `pricePerPerson`. Customers pay the full amount in a single transaction.
+- **Server-Side Price Calculation:** Never trust `price` or `totalAmount` from the frontend. The backend must fetch `pricePerPerson` from the DB and compute `totalAmount = pricePerPerson * guestCount`.
+- **Pay After Service Completion:** Customers can only initiate payment when `bookingStatus === "Completed"`.
+- **No Manual Paid Status:** Managers cannot manually mark a booking as `Paid`. Only server-side payment verification updates `paymentStatus` to `Paid`. Prevent duplicate payments.
+- **Embedded Menu Items:** Menu items must be created, edited, and stored inside their parent Catering Package document. Do NOT create a separate Menu Management page or `/menus` route.
+- **Soft/Protected Deletes:** Packages associated with existing bookings must not be hard-deleted in a way that breaks historical booking records.
+- **Role Security:** New users always default to `customer`. Users can never self-assign `manager` or `admin`.
+
+## 3. Coding Style & Readability
+- **Minimal & Readable Code:** Keep functions short, clean, and easy to read. Avoid overly clever abstractions, complex one-liners, or unnecessary boilerplate.
+- **Clear Comments:** Write brief, helpful comments above every important function, middleware, and complex logic block explaining *what* it does and *why*, so a developer reading the code can easily follow along.
+- **Strict TypeScript:** Never use `any`. Always define clear TypeScript interfaces/types and validate all external inputs with Zod.
+- **Reusable RBAC Middleware:** Use a single dynamic `requireRole(allowedRoles)` middleware instead of duplicating separate role guards.
+
+## 4. Agent Behavior & Collaboration Rules (Senior Dev Mentorship)
+- **Ask Before Big Changes:** Before installing new dependencies, changing database schemas, or modifying multiple unrelated files, pause and briefly explain your plan first.
+- **Explain the "Why":** When introducing a non-obvious pattern, fix, or architectural choice, briefly explain why it is done that way.
+- **No Hallucinated AI Recommendations:** The CaterPro Assistant AI endpoint must strictly query real available packages from the database and never invent prices or availability.
+- **End-of-Task Learning Summary:** After completing any task or milestone, provide a short summary listing:
+  1. Which files were created or modified.
+  2. The core logic added (in simple terms).
+  3. One quick way to manually test it (e.g., via browser, Postman, or Thunder Client).
