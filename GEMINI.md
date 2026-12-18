@@ -19,7 +19,7 @@
 
 ## 3. Coding Style & Readability
 - **Minimal & Readable Code:** Keep functions short, clean, and easy to read. Avoid overly clever abstractions, complex one-liners, or unnecessary boilerplate.
-- **Clear Comments:** Write brief, helpful comments above every important function, middleware, and complex logic block explaining *what* it does and *why*, so a developer reading the code can easily follow along.
+- **Clear Comments in Bengali (বাংলা):** Always write all code comments and JSDoc comments strictly in clear, simple **Bengali (বাংলা)** above every important function, middleware, and complex logic block explaining *what* it does and *why*, so the developer can easily understand the codebase in their native language.
 - **Strict TypeScript:** Never use `any`. Always define clear TypeScript interfaces/types and validate all external inputs with Zod.
 - **Reusable RBAC Middleware:** Use a single dynamic `requireRole(allowedRoles)` middleware instead of duplicating separate role guards.
 
@@ -31,3 +31,10 @@
   1. Which files were created or modified.
   2. The core logic added (in simple terms).
   3. One quick way to manually test it (e.g., via browser, Postman, or Thunder Client).
+
+## 5. Secrets & Environment Security (Strictly Enforce)
+- **Never Read, Print, or Reveal Real Secrets:** Never inspect real `.env` secret values to expose them, and never print, `console.log`, include in API/error responses, or echo API keys, passwords, tokens, or database URIs in chat replies.
+- **No Hardcoding Anywhere:** Never hardcode secret keys or credentials in source files, comments, tests, or docs. Always read from validated `process.env.*` variables and use only dummy placeholders (e.g., `your_secret_key_here`) in `.env.example`.
+- **Strict Backend-Only Secrets:** Sensitive credentials (`MONGODB_URI`, BetterAuth secret, OAuth secrets, payment gateway keys, Gemini API key, media upload secrets) must live strictly on `caterpro-server`. Never expose private secrets through `NEXT_PUBLIC_*` variables on `caterpro-client`.
+- **User Owns Real `.env` Values:** When new environment variables are needed, add their names and safe placeholders to `.env.example` and ask the user to fill in real secrets in `.env` themselves. Never read or overwrite real `.env` secrets without explicit user permission.
+- **Never Stage or Commit `.env`:** Keep `.env` and `.env.*` (except `.env.example`) ignored in `.gitignore` and never stage or commit them to Git.

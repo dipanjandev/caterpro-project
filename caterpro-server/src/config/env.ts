@@ -1,0 +1,53 @@
+import "dotenv/config";
+import { z } from "zod";
+
+/**
+ * এনভায়রনমেন্ট ভ্যারিয়েবলের স্কিমা:
+ * সার্ভার চালুর আগেই সব কনফিগারেশন সঠিক টাইপ ও ফরম্যাটে আছে কি না তা যাচাই করে।
+ */
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(5000),
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+  CLIENT_URL: z.string().trim().url().default("http://localhost:3000"),
+  MONGODB_URI: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .refine(
+      (value) =>
+        value === undefined ||
+        value.startsWith("mongodb://") ||
+        value.startsWith("mongodb+srv://"),
+      {
+        message: "MONGODB_URI must start with mongodb:// or mongodb+srv://",
+      },
+    ),
+});
+
+/**
+ * যাচাইকৃত (validated) এনভায়রনমেন্ট কনফিগারেশন টাইপ।
+ */
+export type EnvConfig = z.infer<typeof envSchema>;
+
+/**
+ * process.env পার্স ও ভ্যালিডেট করে; ভুল থাকলে আসল সিক্রেট মান না দেখিয়েই স্পষ্ট বার্তা দিয়ে প্রক্রিয়া থামায়।
+ */
+function loadEnv(): EnvConfig {
+  const parsed = envSchema.safeParse(process.env);
+
+  if (!parsed.success) {
+    const invalidFields = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
+      .join("; ");
+
+    console.error(`Invalid environment configuration -> ${invalidFields}`);
+    process.exit(1);
+  }
+
+  return parsed.data;
+}
+
+export const env: EnvConfig = loadEnv();

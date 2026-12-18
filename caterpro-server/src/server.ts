@@ -1,14 +1,21 @@
-import app from "./app";
-
-const PORT: number = Number(process.env.PORT) || 5000;
+import app from "./app.js";
+import { connectDatabase } from "./config/db.js";
+import { env } from "./config/env.js";
 
 /**
- * Bootstraps and starts the Express HTTP server on the configured port.
+ * প্রথমে ডাটাবেসে কানেক্ট হয়ে তারপর নির্ধারিত পোর্টে Express HTTP সার্ভার চালু করে।
  */
-function startServer(): void {
-  app.listen(PORT, () => {
-    console.log(`CaterPro server listening on http://localhost:${PORT}`);
-  });
+async function startServer(): Promise<void> {
+  try {
+    await connectDatabase();
+
+    app.listen(env.PORT, () => {
+      console.log(`CaterPro server listening on http://localhost:${env.PORT}`);
+    });
+  } catch (error: unknown) {
+    console.error("Failed to start CaterPro server:", error);
+    process.exit(1);
+  }
 }
 
-startServer();
+void startServer();
