@@ -1,39 +1,131 @@
 # CaterPro - Development Milestones & Tasks
 
+> Tasks are broken into small, commit-sized items so progress can be checked off (`[x]`) in any order.
+
 ## Milestone 1: Project Setup, Auth & RBAC
-- [ ] Setup Express + TypeScript + Mongoose (MongoDB) backend in `caterpro-server/` (port `5000`, modular `*.route.ts`, `*.controller.ts`, `*.service.ts` structure) and Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui frontend in `caterpro-client/` (port `3000`), managed as two separate Git repositories (`caterpro-client` and `caterpro-server`).
-- [ ] Configure `.env` files securely on both client and server (CORS ready for production).
-- [ ] Integrate BetterAuth with MongoDB adapter, Google social login, and JWT plugin.
-- [ ] Implement reusable `verifyAuth` (verifying BetterAuth JWT tokens via JWKS using `jose`) and `requireRole(allowedRoles)` middleware on Express backend.
+### Backend Base Setup (`caterpro-server/`)
+- [x] Initialize Express + TypeScript (ESM) + CORS + `dotenv` setup on port `5000`
+- [x] Add `env.ts` validation, `AppError`, standard API response types, `notFound`, and global `errorHandler`
+- [x] Connect MongoDB with Mongoose (`caterpro-db`) and mount central `/api/v1` router
+- [x] Add server availability check route (`GET /api/v1/availability`)
+- [x] Configure server `.env.example` and CORS (`CLIENT_URL` with credentials)
+- [ ] Add `POST /api/v1/upload` image upload endpoint (Cloudinary/ImgBB)
+
+### Frontend Base Setup (`caterpro-client/`)
+- [ ] Scaffold Next.js App Router + TypeScript + Tailwind CSS on port `3000`
+- [ ] Initialize `shadcn/ui`, `lucide-react`, and `DESIGN.md` theme (`Playfair Display`, `Inter`, Light Mode tokens)
+- [ ] Configure client `.env.example` (`NEXT_PUBLIC_API_URL`) and verify CORS with server
+
+### Git & Repository Setup
+- [ ] Split into two separate Git repositories for submission (`caterpro-client` and `caterpro-server`)
+
+### Authentication & RBAC
+- [ ] Integrate BetterAuth with MongoDB adapter (`/api/auth/...`)
+- [ ] Configure Google social login in BetterAuth
+- [ ] Enable BetterAuth JWT plugin (JWKS endpoint)
+- [ ] Implement `verifyAuth` middleware on Express (verifying JWT via JWKS using `jose`)
+- [ ] Implement reusable `requireRole(allowedRoles)` middleware on Express
 
 ## Milestone 2: Core Backend CRUD & Public Filtering
-- [ ] Admin Categories CRUD APIs (`/api/v1/categories`).
-- [ ] Manager Packages CRUD APIs (`/api/v1/packages`) with embedded `menuItems` and safe archival when bookings exist.
-- [ ] Public `GET /api/v1/packages` with backend search, category filter, price range filter, sorting, and pagination.
-- [ ] Package Details endpoint (`/api/v1/packages/:id`).
+### Users & Profile APIs (`/api/v1/users`)
+- [ ] `GET /api/v1/users/me` and `PATCH /api/v1/users/me` (block `role` & `isActive` changes)
+- [ ] `GET /api/v1/users` (Admin list/search/paginate users)
+- [ ] `POST /api/v1/users/managers` (Admin authorize/create manager account)
+- [ ] `PATCH /api/v1/users/:id/role` (Admin update user role)
+- [ ] `PATCH /api/v1/users/:id/status` (Admin activate/deactivate user)
+
+### Categories APIs (`/api/v1/categories`)
+- [x] Create `Category` Mongoose model and seed 20 categories in MongoDB Atlas (`caterpro-db.categories`)
+- [x] `GET /api/v1/categories` (Public active categories list)
+- [ ] Extend `GET /api/v1/categories` so `admin` can view inactive categories too
+- [ ] `POST /api/v1/categories` (Admin create category with Zod validation)
+- [ ] `PATCH /api/v1/categories/:id` (Admin update/toggle `isActive`)
+- [ ] `DELETE /api/v1/categories/:id` (Admin delete/deactivate category)
+
+### Catering Packages & Embedded Menus (`/api/v1/packages`)
+- [ ] Create `Package` Mongoose model with embedded `menuItems[]`
+- [ ] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination)
+- [ ] `GET /api/v1/packages/:id` (Public package details with embedded menu, manager info, and reviews)
+- [ ] `GET /api/v1/packages/manage/my` (Manager own packages list)
+- [ ] `GET /api/v1/packages/manage/all` (Admin all packages moderation list)
+- [ ] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems`)
+- [ ] `PATCH /api/v1/packages/:id` (Owner Manager / Admin update; `isFeatured` Admin-only)
+- [ ] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise)
 
 ## Milestone 3: Booking Workflow & Server-Side Calculations
-- [ ] Customer booking creation (`POST /api/v1/bookings`) with Zod validation and server-side `totalAmount` calculation.
-- [ ] Customer cancel `Pending` booking endpoint.
-- [ ] Manager accept/reject booking endpoints and event progress transitions (`Confirmed` -> `Preparation` -> `In Progress` -> `Completed`).
-- [ ] Enforce strict ownership and status transition checks.
+- [ ] Create `Booking` Mongoose model with `packageSnapshot`
+- [ ] `POST /api/v1/bookings` (Customer create booking with Zod validation & server-side `totalAmount`)
+- [ ] `GET /api/v1/bookings/my` (Customer own bookings)
+- [ ] `GET /api/v1/bookings/manager` (Manager assigned bookings)
+- [ ] `GET /api/v1/bookings` (Admin monitor/filter all bookings)
+- [ ] `GET /api/v1/bookings/:id` (Owner Customer / assigned Manager / Admin details)
+- [ ] `PATCH /api/v1/bookings/:id/cancel` (Customer cancel `Pending` booking only)
+- [ ] `PATCH /api/v1/bookings/:id/decision` (Manager accept `Confirmed` or reject `Rejected`)
+- [ ] `PATCH /api/v1/bookings/:id/status` (Manager forward transitions: `Confirmed -> Preparation -> In Progress -> Completed`)
+- [ ] `PATCH /api/v1/bookings/:id/moderate` (Admin flag or cancel reported/fraudulent booking)
 
 ## Milestone 4: Payments, Reviews & Analytics (Aggregations)
-- [ ] Integrate SSLCommerz/Stripe payment initiation & server-side verification (`Unpaid` -> `Paid`).
-- [ ] Block payment if `bookingStatus !== "Completed"` and block duplicate successful payments.
-- [ ] Customer review submission after completed event and public endpoints to display package reviews & home testimonials.
-- [ ] MongoDB Aggregation Pipeline endpoints for Customer, Manager, and Admin dashboard statistics.
+### Payments (`/api/v1/payments` — Pay After Service Completion)
+- [ ] Create `Payment` Mongoose model
+- [ ] `POST /api/v1/payments/initiate` (Block if `bookingStatus !== "Completed"` or already `Paid`)
+- [ ] `POST /api/v1/payments/verify` (Server-side gateway verification, atomic `Paid` update, block duplicates)
+- [ ] `GET /api/v1/payments/my` (Customer payment history)
+- [ ] `GET /api/v1/payments/manager` (Manager received/pending overview)
+- [ ] `GET /api/v1/payments` (Admin all transactions)
+- [ ] `GET /api/v1/payments/:id` (Payer / recipient / Admin single transaction details)
+
+### Reviews & Testimonials (`/api/v1/reviews`)
+- [ ] Create `Review` Mongoose model
+- [ ] `POST /api/v1/reviews` (Customer submit 1–5 rating after `Completed` event; 1 review per booking)
+- [ ] `GET /api/v1/reviews/package/:packageId` (Public package reviews & ratings)
+- [ ] `GET /api/v1/reviews/testimonials` (Public home page testimonials)
+
+### Analytics Aggregations (`/api/v1/analytics`)
+- [ ] `GET /api/v1/analytics/customer` (Customer dashboard stats via MongoDB Aggregation)
+- [ ] `GET /api/v1/analytics/manager` (Revenue, monthly chart, status distribution, popular packages, awaiting payment)
+- [ ] `GET /api/v1/analytics/admin` (Platform-wide totals, revenue & booking analytics)
 
 ## Milestone 5: AI Catering Assistant (Final Phase)
-- [ ] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in real MongoDB package data.
-- [ ] Build the conversational CaterPro Assistant UI widget with loading states and error handling.
+- [ ] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in active MongoDB packages
+- [ ] Build floating CaterPro Assistant UI widget with loading states and error handling
 
 ## Milestone 6: Frontend Pages, Dashboards & Polish
-- [ ] Shared Layout: Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile menu) & Footer (quick links, contact, social links with new X logo, copyright, Newsletter subscription UI).
-- [ ] Home Page (with Framer Motion): Hero ("Explore Catering Services" & "Become a Catering Partner" CTAs), Featured Catering Packages (dynamic with loading/empty states), How CaterPro Works, Popular Catering Categories, Why Choose CaterPro?, Dynamic Customer Testimonials, and Catering Partner CTA section.
-- [ ] Public pages: All Packages (`/packages` with equal-height/width card grid), Package Details (`/packages/[id]` with embedded menu items & customer reviews/ratings), About, Contact, Login, Register, 404 & Unauthorized.
-- [ ] Customer Dashboard sub-routes: `/dashboard/customer` (Overview), `/dashboard/customer/packages`, `/dashboard/customer/bookings`, `/dashboard/customer/bookings/[id]`, `/dashboard/customer/profile`.
-- [ ] Manager Dashboard sub-routes: `/dashboard/manager` (Overview), `/dashboard/manager/packages`, `/dashboard/manager/bookings`, `/dashboard/manager/events`, `/dashboard/manager/payments`, `/dashboard/manager/profile`.
-- [ ] Admin Dashboard sub-routes: `/dashboard/admin` (Overview), `/dashboard/admin/managers`, `/dashboard/admin/customers`, `/dashboard/admin/packages`, `/dashboard/admin/categories`, `/dashboard/admin/bookings`, `/dashboard/admin/transactions`.
-- [ ] Dashboard & UI Polish: Responsive sidebar/header, charts, tables, loading skeletons, empty states, confirmation dialogs, and toast notifications across all dashboards.
-- [ ] Final production check (refresh on private routes, CORS, 20+ client commits in `caterpro-client`, 12+ server commits in `caterpro-server`, complete `README.md`).
+### Shared Layout & Auth Pages
+- [ ] Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile `Sheet` menu)
+- [ ] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
+- [ ] Login page (`/login`) and Register page (`/register`)
+- [ ] Not Found (`404`) and Unauthorized pages
+
+### Public Pages
+- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA
+- [ ] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
+- [ ] Package Details page (`/packages/[id]`) with embedded `menuItems`, manager info, booking form, and reviews
+- [ ] About page and Contact page
+
+### Customer Dashboard (`/dashboard/customer`)
+- [ ] Dashboard overview (`/dashboard/customer`)
+- [ ] Browse packages (`/dashboard/customer/packages`)
+- [ ] My bookings list (`/dashboard/customer/bookings`)
+- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`)
+- [ ] Profile page (`/dashboard/customer/profile`)
+
+### Manager Dashboard (`/dashboard/manager`)
+- [ ] Dashboard overview with charts (`/dashboard/manager`)
+- [ ] Packages & embedded menu management (`/dashboard/manager/packages`)
+- [ ] Booking requests accept/reject (`/dashboard/manager/bookings`)
+- [ ] Event progress transitions (`/dashboard/manager/events`)
+- [ ] Payments overview (`/dashboard/manager/payments`)
+- [ ] Business profile page (`/dashboard/manager/profile`)
+
+### Admin Dashboard (`/dashboard/admin`)
+- [ ] Dashboard overview with charts (`/dashboard/admin`)
+- [ ] Managers management (`/dashboard/admin/managers`)
+- [ ] Customers management (`/dashboard/admin/customers`)
+- [ ] Packages moderation & featured toggle (`/dashboard/admin/packages`)
+- [ ] Categories CRUD (`/dashboard/admin/categories`)
+- [ ] Bookings monitoring & moderation (`/dashboard/admin/bookings`)
+- [ ] Transactions monitoring (`/dashboard/admin/transactions`)
+
+### Polish & Final Submission Check
+- [ ] Add responsive sidebar/header, loading skeletons, empty states, confirmation dialogs (`AlertDialog`), and toasts across all dashboards
+- [ ] Verify private route refresh, production CORS, `README.md`, 20+ commits in `caterpro-client`, and 12+ commits in `caterpro-server`

@@ -7,10 +7,10 @@ import { env } from "./env.js";
  * তবে প্রোডাকশনে URI না থাকলে নিরাপত্তার জন্য সার্ভার চালু হতে দেয় না।
  */
 export async function connectDatabase(): Promise<void> {
-  
-
   try {
-    await mongoose.connect(env.MONGODB_URI);
+    await mongoose.connect(env.MONGODB_URI, {
+      dbName: "caterpro-db",
+    });
     console.log("MongoDB connected successfully.");
   } catch (error: unknown) {
     const errorMessage =
