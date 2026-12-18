@@ -7,6 +7,7 @@ import express, {
 import { env } from "./config/env.js";
 import { globalErrorHandler } from "./middlewares/errorHandler.js";
 import { notFoundHandler } from "./middlewares/notFound.js";
+import { availabilityRouter } from "./modules/availability/availability.route.js";
 
 const app: Application = express();
 
@@ -40,6 +41,8 @@ app.get("/api/v1/health", (req: Request, res: Response) => {
     message: "CaterPro API v1 is healthy",
   });
 });
+
+app.use("/availability", availabilityRouter);
 
 // নির্ধারিত রুট না মিললে ৪০৪ এরর পাঠানো এবং সবশেষে গ্লোবাল এরর হ্যান্ডলার চালানো
 app.use(notFoundHandler);

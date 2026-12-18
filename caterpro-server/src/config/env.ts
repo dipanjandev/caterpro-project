@@ -14,8 +14,7 @@ const envSchema = z.object({
   MONGODB_URI: z
     .string()
     .trim()
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .min(1, { message: "MONGODB_URI is required" })
     .refine(
       (value) =>
         value === undefined ||

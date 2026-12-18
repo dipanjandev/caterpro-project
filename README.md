@@ -102,5 +102,7 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 ## Project Documentation
 
 - [GEMINI.md](./GEMINI.md) — Engineering rules, business constraints, and coding standards
-- [ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Stakeholder roles, MongoDB schema design, and technical flows
+- [DESIGN.md](./DESIGN.md) — UI/UX color palette, typography, and `shadcn/ui` component rules
+- [database_design.md](./docs/database_design.md) — Stakeholder roles, MongoDB schema design, and state transitions
+- [api_design.md](./docs/api_design.md) — REST API endpoint contracts, RBAC permissions, and HTTP status codes
 - [TASKS.md](./docs/TASKS.md) — Step-by-step milestone checklist
