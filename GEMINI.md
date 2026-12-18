@@ -1,7 +1,7 @@
 # CaterPro - AI Agent Coding Rules & Guidelines
 
 ## 1. Tech Stack & Architecture
-- **Workspace & Repository:** Single Git repository (`caterpro-project/`) containing `caterpro-client/` (port `3000`) and `caterpro-server/` (port `5000`) deployed independently (32+ total meaningful commits: 20+ client, 12+ server; do not create nested `.git` folders inside subdirectories).
+- **Workspace & Repositories:** Two separate Git repositories for independent deployment and submission — `caterpro-client` (Next.js frontend, port `3000`, at least 20 meaningful commits) and `caterpro-server` (Express backend, port `5000`, at least 12 meaningful commits).
 - **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, Framer Motion.
 - **Backend:** Express.js, TypeScript, MongoDB with Mongoose (modular per-feature structure: `*.route.ts`, `*.controller.ts`, `*.service.ts`), Zod for validation.
 - **Auth:** BetterAuth with MongoDB adapter and JWT plugin (verified on Express via JWKS using `jose`; roles: `customer`, `manager`, `admin`).

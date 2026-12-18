@@ -5,15 +5,241 @@
 - **Catering Manager (`manager`):** Approved/assigned by Admin. Can CRUD their own packages (with embedded menu items), accept/reject `Pending` bookings, update event workflow (`Confirmed` -> `Preparation` -> `In Progress` -> `Completed`), and view their revenue.
 - **Admin (`admin`):** Full platform control. Manages users/roles, activates/deactivates managers, CRUDs catering categories, moderates packages, and monitors all bookings, transactions, and platform-wide analytics.
 
-## 2. Database Collections (MongoDB)
-1. **users** (Managed with BetterAuth): `name`, `email`, `image`, `role` (`customer` | `manager` | `admin`), `phone`, `address`, `isActive`, and optional manager business info (`businessName`, `businessDescription`, `businessImage`).
-2. **categories**: `name`, `description`, `image` / `icon`, `isActive`.
-3. **packages**: `managerId` (ref: users), `categoryId` (ref: categories), `name`, `description`, `image`, `pricePerPerson` (Number), `minGuestCount` (Number), `isAvailable` (Boolean), `isArchived` (Boolean, for safe deletes when bookings exist), `menuItems` (Embedded Array: `{ _id, name, description, foodCategory, image? }`), `additionalInfo`.
-4. **bookings**: `customerId` (ref: users), `managerId` (ref: users), `packageId` (ref: packages), `packageSnapshot` (name, pricePerPerson at booking time, embedded menuItems snapshot so history never breaks), `eventType`, `eventDate`, `location`, `guestCount`, `specialInstructions`, `totalAmount` (server-calculated), `bookingStatus` (`Pending` | `Confirmed` | `Preparation` | `In Progress` | `Completed` | `Rejected` | `Cancelled`), `paymentStatus` (`Unpaid` | `Pending` | `Paid` | `Failed` | `Refunded`).
-5. **payments**: `bookingId` (ref: bookings), `customerId`, `managerId`, `transactionId` (unique), `amount` (Number), `method`, `status` (`Pending` | `Paid` | `Failed` | `Refunded`), `gatewayResponse`, `paidAt`.
-6. **reviews**: `bookingId`, `packageId`, `customerId`, `rating`, `comment`, `createdAt`.
+---
 
-## 3. Key Technical Flows
-- **Public Package Querying (Backend):** `GET /api/packages` must support backend query parameters for `search` (name), `category`, `minPrice`, `maxPrice`, `sort` (`price_asc` | `price_desc`), `page`, and `limit`.
-- **Dashboard Analytics (Aggregation):** Use MongoDB Aggregation Pipelines on the backend for manager total bookings, monthly revenue, booking status distribution, most popular packages, platform-wide admin stats, and completed bookings awaiting payment.
-- **AI Assistant:** `POST /api/ai/chat` fetches active packages from MongoDB, passes relevant context + user prompt to `@google/genai`, and returns grounded recommendations.
+## 2. Database Collections (MongoDB + Mongoose)
+
+> **Conventions:**
+> - All application collections include `createdAt` and `updatedAt` (`Date`, auto-managed by Mongoose `timestamps: true`).
+> - TypeScript interfaces and Zod validation schemas must mirror these exact types (strictly no `any`).
+> - **Media Storage:** Image fields (`image`, `businessImage`, `menuItems[].image`) store secure HTTPS URLs uploaded via **Cloudinary or ImgBB** (no raw files saved to local disk).
+> - In addition to the 6 core collections below, **BetterAuth** automatically manages its internal auth collections (`session`, `account`, `verification`, `jwks`) in MongoDB.
+
+### 1. `users` *(Managed with BetterAuth + MongoDB Adapter)*
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | Referenced across collections as user ID |
+| `name` | `String` | Yes | Trimmed | Full display name |
+| `email` | `String` | Yes | Unique, Lowercase | Login identifier |
+| `emailVerified` | `Boolean` | Yes | `false` | Managed by BetterAuth |
+| `image` | `String` | No | `undefined` | Profile / Google avatar URL |
+| `role` | `String` (Enum) | Yes | `"customer"` | `"customer" \| "manager" \| "admin"` (never self-assigned to manager/admin) |
+| `phone` | `String` | No | `undefined` | Contact phone number |
+| `address` | `String` | No | `undefined` | Default event/contact address |
+| `isActive` | `Boolean` | Yes | `true` | Admin can activate/deactivate accounts |
+| `businessName` | `String` | No | `undefined` | Manager catering business name |
+| `businessDescription` | `String` | No | `undefined` | Manager business bio |
+| `businessImage` | `String` | No | `undefined` | Manager business logo/banner URL |
+
+### 2. `categories`
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | — |
+| `name` | `String` | Yes | Unique, Trimmed | e.g., `"Wedding"`, `"Corporate"`, `"Birthday"` |
+| `description` | `String` | No | `undefined` | Short category summary |
+| `image` | `String` | No | `undefined` | Category cover image URL |
+| `icon` | `String` | No | `undefined` | Optional icon identifier or URL |
+| `isActive` | `Boolean` | Yes | `true` | Soft visibility toggle by Admin |
+
+### 3. `packages`
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | — |
+| `managerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Owner Catering Manager |
+| `categoryId` | `ObjectId` | Yes | Ref: `categories`, Indexed | Linked catering category |
+| `name` | `String` | Yes | Trimmed | Package title |
+| `description` | `String` | Yes | Trimmed | Detailed package overview |
+| `image` | `String` | Yes | URL | Primary package cover image |
+| `pricePerPerson` | `Number` | Yes | Min: `1` | Fixed per-guest price (no negotiation) |
+| `minGuestCount` | `Number` | Yes | Default: `1`, Min: `1` | Minimum guests required to book |
+| `isAvailable` | `Boolean` | Yes | `true` | Public visibility / bookability toggle |
+| `isArchived` | `Boolean` | Yes | `false` | Safe soft-delete flag when bookings exist |
+| `isFeatured` | `Boolean` | Yes | `false`, Indexed | Admin-controlled Home Page featured flag (falls back to latest active packages if none marked) |
+| `menuItems` | `Array<MenuItem>` | Yes | Default: `[]` | Embedded inside package (no separate `/menus` route) |
+| `additionalInfo` | `String` | No | `undefined` | Serving notes, dietary tags, setup rules |
+
+**Embedded Subdocument (`packages.menuItems[]`):**
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Subdocument ID | Auto-generated by Mongoose |
+| `name` | `String` | Yes | Trimmed | Dish name |
+| `description` | `String` | No | `undefined` | Dish ingredients or brief note |
+| `foodCategory` | `String` | Yes | Trimmed | e.g., `"Starter"`, `"Main Course"`, `"Dessert"`, `"Drink"` |
+| `image` | `String` | No | `undefined` | Optional dish image URL |
+
+### 4. `bookings`
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | — |
+| `customerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Customer who placed the booking |
+| `managerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Catering Manager owning the package |
+| `packageId` | `ObjectId` | Yes | Ref: `packages`, Indexed | Source catering package |
+| `packageSnapshot` | `Object` | Yes | Frozen Subdocument | Snapshot at booking time so edits/archives never break history |
+| `eventType` | `String` | Yes | Trimmed | e.g., `"Wedding"`, `"Corporate Dinner"` |
+| `eventDate` | `Date` | Yes | Future date validated by Zod | Scheduled date of the event |
+| `location` | `String` | Yes | Trimmed | Event venue address |
+| `guestCount` | `Number` | Yes | Min: `1` (and `>= minGuestCount`) | Total expected guests |
+| `specialInstructions` | `String` | No | `undefined` | Customer dietary/arrangement notes |
+| `totalAmount` | `Number` | Yes | Server-calculated | Strictly computed on backend: `pricePerPerson * guestCount` |
+| `bookingStatus` | `String` (Enum) | Yes | `"Pending"`, Indexed | `"Pending" \| "Confirmed" \| "Preparation" \| "In Progress" \| "Completed" \| "Rejected" \| "Cancelled"` |
+| `paymentStatus` | `String` (Enum) | Yes | `"Unpaid"` | `"Unpaid" \| "Pending" \| "Paid" \| "Failed" \| "Refunded"` |
+| `isFlagged` | `Boolean` | Yes | `false` | Marks reported or suspicious/fraudulent booking for Admin review |
+| `flagReason` | `String` | No | `undefined` | Reason recorded when a booking is reported/flagged |
+| `adminNote` | `String` | No | `undefined` | Internal Admin moderation/resolution note |
+
+**Embedded Snapshot (`bookings.packageSnapshot`):**
+| Field | Data Type | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `name` | `String` | Yes | Package name at booking time |
+| `pricePerPerson` | `Number` | Yes | Exact `pricePerPerson` used to calculate `totalAmount` |
+| `image` | `String` | No | Package cover image at booking time |
+| `menuItems` | `Array<MenuItemSnapshot>` | Yes | Copy of `{ name, description?, foodCategory, image? }` |
+
+### 5. `payments`
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | — |
+| `bookingId` | `ObjectId` | Yes | Ref: `bookings`, Indexed | Payable only when `bookingStatus === "Completed"` |
+| `customerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Payer customer |
+| `managerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Recipient Catering Manager |
+| `transactionId` | `String` | Yes | Unique | Gateway/server unique transaction reference |
+| `amount` | `Number` | Yes | Min: `1` | Full `booking.totalAmount` in a single transaction |
+| `method` | `String` | Yes | Trimmed | Payment gateway / channel (e.g., `"sslcommerz"`, `"stripe"`) |
+| `status` | `String` (Enum) | Yes | `"Pending"` | `"Pending" \| "Paid" \| "Failed" \| "Refunded"` (only server verification sets `"Paid"`) |
+| `gatewayResponse` | `Mixed` (`Record<string, unknown>`) | No | `undefined` | Verified gateway payload snapshot |
+| `paidAt` | `Date` | No | `undefined` | Timestamp set when server verifies payment |
+
+### 6. `reviews`
+| Field | Data Type | Required | Default / Constraints | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Primary Key | — |
+| `bookingId` | `ObjectId` | Yes | Ref: `bookings`, Unique | One review allowed per completed booking |
+| `packageId` | `ObjectId` | Yes | Ref: `packages`, Indexed | Reviewed package |
+| `customerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Reviewer customer |
+| `rating` | `Number` | Yes | Min: `1`, Max: `5` | Integer star rating (1–5) |
+| `comment` | `String` | Yes | Trimmed | Written customer feedback |
+
+---
+
+## 3. Booking, Moderation & Payment State Transitions
+- **Booking Lifecycle:**
+  - Customer submits booking -> `Pending`
+  - Customer cancels before approval -> `Pending` -> `Cancelled`
+  - Manager rejects -> `Pending` -> `Rejected`
+  - Manager accepts & executes event -> `Pending` -> `Confirmed` -> `Preparation` -> `In Progress` -> `Completed`
+  - Admin moderation (reported/fraudulent activity) -> sets `isFlagged: true`, records `flagReason` / `adminNote`, and may override active bookings to `Cancelled` or `Rejected`.
+- **Manager Account Deactivation (`isActive: false`):**
+  - Deactivated managers cannot create/update packages or manage bookings, and their packages are automatically hidden from public `/api/v1/packages` listings and new bookings.
+- **Payment Lifecycle (Pay After Service Completion):**
+  - Payment initiation is **blocked** unless `bookingStatus === "Completed"` and `paymentStatus !== "Paid"`.
+  - Successful server-side gateway verification updates `payments.status = "Paid"`, sets `paidAt`, and updates `bookings.paymentStatus = "Paid"`.
+- **Notifications UX:**
+  - Booking decisions, payment completions, and status updates are surfaced via frontend Toast notifications and live Dashboard status badges (no separate `notifications` collection needed).
+
+---
+
+## 4. Endpoint & RBAC Permission Matrix (`/api/v1/...`)
+
+> **Enforcement Rule:** All protected endpoints pass `verifyAuth` (JWT verified via BetterAuth JWKS + active account check) and `requireRole(allowedRoles)` middleware on Express, followed by strict resource ownership checks in services.
+
+### System & Media Upload
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/health` | Public | None | Server health & uptime check |
+| `POST /api/v1/upload` | `customer`, `manager`, `admin` | Authenticated users only | Upload image via Cloudinary/ImgBB & return URL |
+
+### Users & Profile Management
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/users/me` | `customer`, `manager`, `admin` | Own user (`req.user.id`) | Fetch logged-in user's profile |
+| `PATCH /api/v1/users/me` | `customer`, `manager`, `admin` | Own user only (`role` & `isActive` blocked) | Update personal info (and `business*` fields for managers) |
+| `GET /api/v1/users` | `admin` | Admin only | List/search customers & managers |
+| `POST /api/v1/users/managers` | `admin` | Admin only | Authorize / create a Catering Manager account |
+| `PATCH /api/v1/users/:id/role` | `admin` | Admin only | Promote/change user role (`customer` / `manager` / `admin`) |
+| `PATCH /api/v1/users/:id/status` | `admin` | Admin only | Activate or deactivate user/manager (`isActive`) |
+
+### Categories
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/categories` | Public | Active only for public; all for `admin` | List catering categories |
+| `POST /api/v1/categories` | `admin` | Admin only | Create catering category |
+| `PATCH /api/v1/categories/:id` | `admin` | Admin only | Update category or toggle `isActive` |
+| `DELETE /api/v1/categories/:id` | `admin` | Admin only | Delete/deactivate category |
+
+### Catering Packages & Embedded Menus
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/packages` | Public | Excludes `isArchived`, `isAvailable: false`, & inactive managers | Search, filter (`category`, `minPrice`, `maxPrice`, `featured`), sort & paginate |
+| `GET /api/v1/packages/:id` | Public | Returns active details (or owner/admin view) | Package details + embedded `menuItems` + manager info + reviews |
+| `GET /api/v1/packages/manage/my` | `manager` | `package.managerId === req.user.id` | List logged-in manager's own packages |
+| `GET /api/v1/packages/manage/all` | `admin` | Admin only | View/filter all packages across platform for moderation |
+| `POST /api/v1/packages` | `manager` | Active manager only (`isActive: true`) | Create package with embedded `menuItems` |
+| `PATCH /api/v1/packages/:id` | `manager`, `admin` | Manager must own package; `isFeatured` toggle is `admin`-only | Update package details, visibility, or embedded `menuItems` |
+| `DELETE /api/v1/packages/:id` | `manager`, `admin` | Manager must own package | Hard delete if no bookings exist; otherwise soft-archive (`isArchived: true`) |
+
+### Bookings & Event Progress
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/v1/bookings` | `customer` | Creates for `req.user.id`; package & manager must be active | Create booking with server-calculated `totalAmount` & `packageSnapshot` |
+| `GET /api/v1/bookings/my` | `customer` | `booking.customerId === req.user.id` | List logged-in customer's bookings |
+| `GET /api/v1/bookings/manager` | `manager` | `booking.managerId === req.user.id` | List booking requests & confirmed events for manager |
+| `GET /api/v1/bookings` | `admin` | Admin only | Monitor & filter all platform bookings |
+| `GET /api/v1/bookings/:id` | `customer`, `manager`, `admin` | Must be booking's customer, assigned manager, or `admin` | View full booking & snapshot details |
+| `PATCH /api/v1/bookings/:id/cancel` | `customer` | Owner customer & `bookingStatus === "Pending"` only | Cancel a pending booking request |
+| `PATCH /api/v1/bookings/:id/decision` | `manager` | Assigned manager & `bookingStatus === "Pending"` only | Accept (`Confirmed`) or reject (`Rejected`) booking |
+| `PATCH /api/v1/bookings/:id/status` | `manager` | Assigned manager; valid forward transition only; cannot change `paymentStatus` | Advance event (`Confirmed -> Preparation -> In Progress -> Completed`) |
+| `PATCH /api/v1/bookings/:id/moderate` | `admin` | Admin only | Flag reported/fraudulent booking (`isFlagged`, `flagReason`, `adminNote`) or cancel |
+
+### Payments (Pay After Service Completion)
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST /api/v1/payments/initiate` | `customer` | Owner customer; `bookingStatus === "Completed"` & `paymentStatus !== "Paid"` | Initiate single full-amount payment session |
+| `POST /api/v1/payments/verify` | Gateway / `customer` | Verified strictly via server-side gateway check | Confirm payment, prevent duplicates, set `Paid` |
+| `GET /api/v1/payments/my` | `customer` | `payment.customerId === req.user.id` | Customer payment & transaction history |
+| `GET /api/v1/payments/manager` | `manager` | `payment.managerId === req.user.id` | Manager received/pending payments overview |
+| `GET /api/v1/payments` | `admin` | Admin only | Monitor all platform transactions |
+| `GET /api/v1/payments/:id` | `customer`, `manager`, `admin` | Must be payer customer, recipient manager, or `admin` | Single transaction details |
+
+### Reviews & Testimonials
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/reviews/testimonials` | Public | None | Dynamic customer testimonials for Home Page |
+| `GET /api/v1/reviews/package/:packageId` | Public | None | Reviews & ratings for a package |
+| `POST /api/v1/reviews` | `customer` | Booking owner; `bookingStatus === "Completed"`; 1 review per booking | Submit rating (1–5) & comment after completed service |
+
+### Analytics & AI Assistant
+| Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/analytics/customer` | `customer` | Scoped to `req.user.id` | Customer summary metrics via MongoDB Aggregation |
+| `GET /api/v1/analytics/manager` | `manager` | Scoped to `req.user.id` | Revenue, monthly chart, status distribution, popular packages, awaiting payment |
+| `GET /api/v1/analytics/admin` | `admin` | Admin only | Platform-wide totals, revenue & booking analytics |
+| `POST /api/v1/ai/chat` | Public / Authenticated | Queries only active, non-archived DB packages | CaterPro Assistant (`@google/genai`) grounded recommendations |
+
+---
+
+## 5. HTTP Status Codes & Response Standard
+
+All Express REST endpoints under `/api/v1/...` must return consistent JSON envelopes and HTTP status codes:
+
+- **Success Envelope:** `{ success: true, message: string, data?: T, meta?: { page, limit, total, totalPages } }`
+- **Error Envelope:** `{ success: false, message: string, errorDetails?: Array<{ path?: string, message: string }> }`
+
+| Status Code | Meaning | When to Use in CaterPro |
+| :--- | :--- | :--- |
+| `200 OK` | Success | `GET` queries, `PATCH` updates, `DELETE`/soft-archive, payment verification, AI chat response |
+| `201 Created` | Resource Created | `POST` creating a new Category, Package, Booking, Review, or Manager account |
+| `400 Bad Request` | Validation / Business Rule Error | Zod validation failures, invalid MongoDB `ObjectId`, booking `guestCount < minGuestCount`, invalid status transition (e.g., cancelling non-`Pending` booking, initiating payment when `bookingStatus !== "Completed"`) |
+| `401 Unauthorized` | Unauthenticated | Missing `Authorization: Bearer <token>`, expired/invalid BetterAuth JWT |
+| `403 Forbidden` | Unauthorized / Blocked | Wrong role (`requireRole` mismatch), accessing/modifying another user's resource, self-assigning role, or deactivated account (`isActive: false`) |
+| `404 Not Found` | Resource Missing | Requested user, category, package, booking, payment, or unknown API route does not exist |
+| `409 Conflict` | Duplicate / State Conflict | Duplicate category name/email, duplicate review for the same booking, duplicate payment attempt when already `Paid` |
+| `500 Internal Server Error` | Unexpected Server Failure | Unhandled runtime/database errors (stack trace hidden in production) |
+| `502 Bad Gateway` | External Service Failure | Payment gateway (SSLCommerz/Stripe), Cloudinary/ImgBB, or Gemini API upstream error |
+
+---
+
+## 6. Key Technical Flows
+- **API Versioning:** Express REST endpoints use the `/api/v1/...` prefix, while BetterAuth frontend auth routes live at `/api/auth/...`.
+- **Public Package Querying (Backend):** `GET /api/v1/packages` must support backend query parameters for `search` (name), `category`, `minPrice`, `maxPrice`, `featured`, `sort` (`price_asc` | `price_desc`), `page`, and `limit` (filtering out `isArchived: true`, `isAvailable: false`, and packages of deactivated managers).
+- **Dashboard Analytics (Aggregation):** Use MongoDB Aggregation Pipelines on the backend for customer, manager, and admin stats instead of computing totals on the client.
+- **AI Assistant:** `POST /api/v1/ai/chat` fetches active (`isAvailable: true`, `isArchived: false`) packages from MongoDB, passes relevant context + user prompt to `@google/genai`, and returns grounded recommendations without hallucinated prices or availability.
