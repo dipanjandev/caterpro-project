@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { ChevronDown, LayoutDashboard, LogOut, Menu } from "lucide-react"
 
 import { BrandLogo } from "@/components/layout/BrandLogo"
@@ -26,11 +27,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 /**
  * সিস্টেমে থাকা তিনটি অনুমোদিত ইউজার রোল।
- * BetterAuth যুক্ত হলে এই টাইপ দিয়েই ড্যাশবোর্ড লিংক নির্ধারণ করা হবে।
+ * এই টাইপ দিয়েই ইউজারের নিজস্ব ড্যাশবোর্ড লিংক নির্ধারণ করা হয়।
  */
 export type NavUserRole = "customer" | "manager" | "admin"
 
@@ -41,13 +43,7 @@ export interface NavUser {
   name: string
   email: string
   role: NavUserRole
-}
-
-interface NavBarProps {
-  /** BetterAuth যুক্ত না হওয়া পর্যন্ত এটি খালি (null) থাকবে */
-  user?: NavUser | null
-  /** লগআউট বাটনে ক্লিক করলে এই ফাংশনটি কল হবে */
-  onLogout?: () => void
+  image: string | null
 }
 
 interface NavLinkItem {
@@ -75,28 +71,78 @@ function isActiveRoute(pathname: string, href: string): boolean {
 }
 
 /**
- * ইউজারের নাম থেকে সংক্ষিপ্ত আদ্যক্ষর (যেমন: "Rahim Uddin" -> "RU") তৈরি করে।
+ * BetterAuth সেশন ইউজার অবজেক্ট থেকে নিরাপদভাবে রোল বের করে।
+ * কোনো `any` বা অনিরাপদ টাইপ কাস্ট না করেই ভ্যালিড রোল না পেলে "customer" রিটার্ন করে।
  */
-function getUserInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "U"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+function getSessionUserRole(user: object): NavUserRole {
+  if ("role" in user) {
+    const { role } = user
+    if (role === "manager" || role === "admin") {
+      return role
+    }
+  }
+  return "customer"
+}
+
+/**
+ * ইউজারের নামের বড় হাতের প্রথম অক্ষর তৈরি করে (যেমন: "rahim uddin" -> "R")।
+ * প্রোফাইল ছবি না থাকলে বা লোড ফেইল করলে এটিই অ্যাভাটারে দেখানো হয়।
+ */
+function getUserInitial(name: string): string {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return "U"
+  return trimmed[0].toUpperCase()
 }
 
 /**
  * পাবলিক পেজগুলোর রেসপন্সিভ ও স্টিকি ন্যাভবার।
- * পুরো ন্যাভবারটি ইন্টারঅ্যাক্টিভ হওয়ায় (অ্যাকটিভ লিংক, ড্রপডাউন, মোবাইল Sheet)
+ * পুরো ন্যাভবারটি ইন্টারঅ্যাক্টিভ হওয়ায় (অ্যাকটিভ লিংক, সেশন, ড্রপডাউন, মোবাইল Sheet)
  * অযথা ছোট ছোট ফাইলে না ভেঙে একসাথে পরিষ্কারভাবে এখানে রাখা হয়েছে।
  */
-export function NavBar({ user = null, onLogout }: NavBarProps) {
+export function NavBar() {
   const pathname = usePathname()
+  const router = useRouter()
+  const { data: session, isPending } = authClient.useSession()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+
+  // BetterAuth সেশন থেকে ন্যাভবারের উপযোগী ইউজার অবজেক্ট তৈরি করা হচ্ছে
+  const user: NavUser | null = session?.user
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        role: getSessionUserRole(session.user),
+        image: session.user.image ?? null,
+      }
+    : null
+
+  // আগের কোনো URL লোড ফেইল করলে ফলব্যাক অক্ষর দেখাব, তবে নতুন URL এলে আবার ছবি চেষ্টা করবে
+  const profileImageUrl =
+    user?.image && user.image !== failedImageUrl ? user.image : null
 
   // ইউজারের রোল অনুযায়ী তার নিজস্ব ড্যাশবোর্ড রুট ঠিক করা হচ্ছে
   const dashboardHref = user ? `/dashboard/${user.role}` : "/dashboard/customer"
 
   const closeMobileMenu = () => setMobileMenuOpen(false)
+
+  /**
+   * BetterAuth-এ সাইন আউট রিকোয়েস্ট পাঠায় এবং সফল হলে হোম পেজে ("/") নিয়ে যায়।
+   * ডাবল ক্লিক ঠেকাতে রিকোয়েস্ট চলাকালীন `isSigningOut` সত্য রাখা হয়।
+   */
+  const handleSignOut = async () => {
+    if (isSigningOut) return
+    setIsSigningOut(true)
+    try {
+      const { error } = await authClient.signOut()
+      if (error) return
+      closeMobileMenu()
+      router.push("/")
+      router.refresh()
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/85">
@@ -138,7 +184,13 @@ export function NavBar({ user = null, onLogout }: NavBarProps) {
 
         {/* ডান পাশে ডেস্কটপ Auth বা Profile ড্রপডাউন */}
         <div className="hidden items-center gap-2.5 md:flex">
-          {user ? (
+          {isPending ? (
+            // সেশন চেক হওয়ার সময় হালকা প্লেসহোল্ডার দেখাই যেন বাটন ফ্লিকার না করে
+            <div
+              aria-hidden="true"
+              className="h-10 w-36 animate-pulse rounded-lg bg-secondary"
+            />
+          ) : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -148,9 +200,20 @@ export function NavBar({ user = null, onLogout }: NavBarProps) {
                   />
                 }
               >
-                <span className="flex size-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
-                  {getUserInitials(user.name)}
-                </span>
+                {profileImageUrl ? (
+                  <Image
+                    src={profileImageUrl}
+                    alt={user.name}
+                    width={28}
+                    height={28}
+                    onError={() => setFailedImageUrl(profileImageUrl)}
+                    className="size-7 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
+                    {getUserInitial(user.name)}
+                  </span>
+                )}
                 <span className="max-w-32 truncate text-sm font-medium text-foreground">
                   {user.name}
                 </span>
@@ -184,11 +247,12 @@ export function NavBar({ user = null, onLogout }: NavBarProps) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
-                  onClick={onLogout}
+                  disabled={isSigningOut}
+                  onClick={handleSignOut}
                   className="cursor-pointer"
                 >
                   <LogOut className="size-4" />
-                  Logout
+                  {isSigningOut ? "Signing out..." : "Sign Out"}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -276,12 +340,28 @@ export function NavBar({ user = null, onLogout }: NavBarProps) {
                 <Separator />
                 {/* মোবাইল Auth / Profile অ্যাকশন */}
                 <div className="flex flex-col gap-2.5 p-4">
-                  {user ? (
+                  {isPending ? (
+                    <div
+                      aria-hidden="true"
+                      className="h-10 w-full animate-pulse rounded-lg bg-secondary"
+                    />
+                  ) : user ? (
                     <>
                       <div className="flex items-center gap-3 rounded-lg bg-secondary/70 p-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
-                          {getUserInitials(user.name)}
-                        </span>
+                        {profileImageUrl ? (
+                          <Image
+                            src={profileImageUrl}
+                            alt={user.name}
+                            width={36}
+                            height={36}
+                            onError={() => setFailedImageUrl(profileImageUrl)}
+                            className="size-9 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-primary">
+                            {getUserInitial(user.name)}
+                          </span>
+                        )}
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-foreground">
                             {user.name}
@@ -304,14 +384,12 @@ export function NavBar({ user = null, onLogout }: NavBarProps) {
                       </Link>
                       <Button
                         variant="outline"
-                        onClick={() => {
-                          closeMobileMenu()
-                          onLogout?.()
-                        }}
+                        disabled={isSigningOut}
+                        onClick={handleSignOut}
                         className="h-10 w-full justify-center gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         <LogOut className="size-4" />
-                        Logout
+                        {isSigningOut ? "Signing out..." : "Sign Out"}
                       </Button>
                     </>
                   ) : (
