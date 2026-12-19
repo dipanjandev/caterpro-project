@@ -37,6 +37,14 @@ interface RegisterFormErrors {
   confirmPassword?: string
 }
 
+interface UploadApiResponse {
+  success?: boolean
+  message?: string
+  data?: {
+    url?: string
+  }
+}
+
 // সাধারণ ইমেইল ফরম্যাট যাচাইয়ের রেজেক্স
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -211,27 +219,38 @@ export function RegisterForm() {
     setIsSubmitting(true)
 
     try {
-      // TODO (ImgBB আপলোড): `photoFile` সিলেক্ট করা থাকলে আগে ImgBB-তে ছবি আপলোড করে `imageUrl` নেওয়া হবে।
-      // নিরাপত্তার কারণে ImgBB API Key কখনোই এই ক্লায়েন্ট ফাইলে রাখা যাবে না (`GEMINI.md` নিয়ম)।
-      // এর বদলে ব্যাকএন্ডের `POST /api/v1/upload` এন্ডপয়েন্টে `FormData` দিয়ে `photoFile` পাঠানো হবে:
-      //   let imageUrl: string | undefined
-      //   if (photoFile) {
-      //     const formData = new FormData()
-      //     formData.append("image", photoFile)
-      //     const uploadRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/upload`, {
-      //       method: "POST",
-      //       body: formData,
-      //     })
-      //     const uploadData = await uploadRes.json()
-      //     imageUrl = uploadData.data.url
-      //   }
-      void photoFile
+      // ছবি নির্বাচিত থাকলে আগে ব্যাকএন্ডের POST /api/v1/upload এন্ডপয়েন্ট দিয়ে ImgBB-তে আপলোড করা হচ্ছে।
+      // নিরাপত্তার কারণে ImgBB API Key কখনোই ক্লায়েন্টে রাখা হয় না; সার্ভার আপলোড করে শুধু URL রিটার্ন করে।
+      let imageUrl: string | undefined
+      if (photoFile) {
+        const formData = new FormData()
+        formData.append("image", photoFile)
+
+        const apiBaseUrl =
+          process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
+        const uploadRes = await fetch(`${apiBaseUrl}/api/v1/upload`, {
+          method: "POST",
+          body: formData,
+        })
+        const uploadData = (await uploadRes.json()) as UploadApiResponse
+
+        if (!uploadRes.ok || !uploadData.success || !uploadData.data?.url) {
+          setServerError(
+            uploadData.message ||
+              "Failed to upload profile photo. Please try again."
+          )
+          return
+        }
+
+        imageUrl = uploadData.data.url
+      }
 
       // BetterAuth-এর মাধ্যমে নতুন customer অ্যাকাউন্ট তৈরি করা হচ্ছে (role সার্ভার থেকে অটো সেট হয়)
       const { error } = await authClient.signUp.email({
         name: name.trim(),
         email: email.trim(),
         password,
+        ...(imageUrl ? { image: imageUrl } : {}),
       })
 
       if (error) {
@@ -287,7 +306,7 @@ export function RegisterForm() {
         </div>
       )}
 
-      {/* ঐচ্ছিক প্রোফাইল ছবি সিলেক্টর (ImgBB আপলোড পরে ব্যাকএন্ডের মাধ্যমে এখানে যুক্ত হবে) */}
+      {/* ঐচ্ছিক প্রোফাইল ছবি সিলেক্টর (ফর্ম সাবমিটের সময় ব্যাকএন্ডের মাধ্যমে ImgBB-তে আপলোড হয়) */}
       <div className="flex flex-col gap-2">
         <Label htmlFor="register-photo" className="text-foreground">
           Profile Photo{" "}
