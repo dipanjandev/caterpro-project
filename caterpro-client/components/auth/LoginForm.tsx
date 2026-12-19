@@ -2,12 +2,14 @@
 
 import { type SubmitEvent, useState } from "react"
 import Link from "next/link"
-import { Eye, EyeOff, Info, Loader2, Lock, Mail } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { AlertCircle, Eye, EyeOff, Info, Loader2, Lock, Mail } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 interface LoginFormErrors {
@@ -68,21 +70,23 @@ function GoogleIcon() {
 /**
  * ইন্টারঅ্যাক্টিভ লগইন ফর্ম (Client Component)।
  * পুরো লগইন পেজটিকে Server Component হিসেবে রেখে শুধু ফর্মের ইন্টারঅ্যাক্টিভ অংশটুকু
- * (ইমেইল/পাসওয়ার্ড স্টেট, ভ্যালিডেশন, পাসওয়ার্ড শো/হাইড) এখানে আলাদা করা হয়েছে।
- * BetterAuth যুক্ত না হওয়া পর্যন্ত এটি কোনো ভুয়া লগইন না করে শুধু প্রস্তুত UI দেখায়।
+ * (ইমেইল/পাসওয়ার্ড স্টেট, ভ্যালিডেশন, পাসওয়ার্ড শো/হাইড, BetterAuth সাইন-ইন) এখানে আলাদা করা হয়েছে।
  */
 export function LoginForm() {
+  const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<LoginFormErrors>({})
+  const [serverError, setServerError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  // ফর্ম সাবমিট হলে ক্লায়েন্ট-সাইড ভ্যালিডেশন চালিয়ে পরবর্তী ধাপের বার্তা দেখানো হচ্ছে
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  // ফর্ম সাবমিট হলে ক্লায়েন্ট-সাইড ভ্যালিডেশন শেষে BetterAuth দিয়ে সাইন-ইন করা হচ্ছে
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setNotice(null)
+    setServerError(null)
 
     const validationErrors = validateLoginFields(email, password)
     setErrors(validationErrors)
@@ -92,25 +96,56 @@ export function LoginForm() {
     }
 
     setIsSubmitting(true)
-    // BetterAuth যুক্ত হলে এই জায়গায় আসল `signIn.email()` কল বসানো হবে
-    setNotice(
-      "Login UI is ready. Authentication backend (BetterAuth) will be connected in the next step."
-    )
-    setIsSubmitting(false)
+
+    try {
+      const { error } = await authClient.signIn.email({
+        email: email.trim(),
+        password,
+      })
+
+      if (error) {
+        setServerError(
+          error.message || "Invalid email or password. Please try again."
+        )
+        return
+      }
+
+      // সফলভাবে সাইন-ইন হলে হোম পেজে রিডাইরেক্ট করে সার্ভার ডাটা রিফ্রেশ করা হচ্ছে
+      router.push("/")
+      router.refresh()
+    } catch {
+      setServerError(
+        "Unable to reach the server. Please make sure the backend is running."
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
-  // গুগল লগইন বাটনে ক্লিক করলে একইভাবে প্রস্তুত থাকার বার্তা দেখানো হচ্ছে
+  // গুগল লগইন বাটনে ক্লিক করলে Google OAuth কনফিগার না হওয়া পর্যন্ত তথ্যমূলক বার্তা দেখানো হচ্ছে
   const handleGoogleSignIn = () => {
     setErrors({})
-    // BetterAuth যুক্ত হলে এই জায়গায় আসল `signIn.social({ provider: "google" })` কল বসানো হবে
+    setServerError(null)
+    // BetterAuth-এ Google OAuth চালু হলে এখানে `authClient.signIn.social({ provider: "google" })` বসবে
     setNotice(
-      "Google sign-in will be enabled once BetterAuth OAuth is configured."
+      "Google sign-in will be enabled once Google OAuth credentials are configured on the server."
     )
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-      {/* অথেনটিকেশন যুক্ত হওয়ার আগ পর্যন্ত পরিষ্কার তথ্যমূলক বার্তা */}
+      {/* সার্ভার থেকে আসা লগইন ত্রুটির বার্তা */}
+      {serverError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-xs leading-relaxed text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{serverError}</span>
+        </div>
+      )}
+
+      {/* এখনো যুক্ত না হওয়া ফিচার (যেমন Google OAuth) সম্পর্কে তথ্যমূলক বার্তা */}
       {notice && (
         <div
           role="status"

@@ -8,7 +8,9 @@ import {
   useState,
 } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
+  AlertCircle,
   Eye,
   EyeOff,
   ImagePlus,
@@ -24,6 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 interface RegisterFormErrors {
@@ -118,6 +121,7 @@ function GoogleIcon() {
  * নিরাপত্তার নিয়ম অনুযায়ী এখানে কোনো role সিলেক্টর রাখা হয়নি — নতুন অ্যাকাউন্ট সবসময় `customer` হিসেবে তৈরি হবে।
  */
 export function RegisterForm() {
+  const router = useRouter()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -128,6 +132,7 @@ export function RegisterForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<RegisterFormErrors>({})
+  const [serverError, setServerError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -182,10 +187,11 @@ export function RegisterForm() {
     }
   }
 
-  // ফর্ম সাবমিট হলে ভ্যালিডেশন শেষে ImgBB ও BetterAuth যুক্ত করার সঠিক জায়গা দেখিয়ে রাখা হয়েছে
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  // ফর্ম সাবমিট হলে ভ্যালিডেশন শেষে BetterAuth-এ রেজিস্ট্রেশন রিকোয়েস্ট পাঠানো হচ্ছে
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setNotice(null)
+    setServerError(null)
 
     const validationErrors = validateRegisterFields(
       name,
@@ -204,48 +210,73 @@ export function RegisterForm() {
 
     setIsSubmitting(true)
 
-    // TODO (ImgBB আপলোড): `photoFile` সিলেক্ট করা থাকলে আগে ImgBB-তে ছবি আপলোড করে `imageUrl` নেওয়া হবে।
-    // নিরাপত্তার কারণে ImgBB API Key কখনোই এই ক্লায়েন্ট ফাইলে রাখা যাবে না (`GEMINI.md` নিয়ম)।
-    // এর বদলে ব্যাকএন্ডের `POST /api/v1/upload` এন্ডপয়েন্টে `FormData` দিয়ে `photoFile` পাঠানো হবে:
-    //   let imageUrl: string | undefined
-    //   if (photoFile) {
-    //     const formData = new FormData()
-    //     formData.append("image", photoFile)
-    //     const uploadRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/upload`, {
-    //       method: "POST",
-    //       body: formData,
-    //     })
-    //     const uploadData = await uploadRes.json()
-    //     imageUrl = uploadData.data.url
-    //   }
-    //
-    // TODO (BetterAuth রেজিস্ট্রেশন): ImgBB থেকে পাওয়া `imageUrl`-সহ আসল `signUp.email()` কল এখানে বসবে:
-    //   await authClient.signUp.email({
-    //     name: name.trim(),
-    //     email: email.trim(),
-    //     password,
-    //     image: imageUrl,
-    //   })
-    void photoFile
+    try {
+      // TODO (ImgBB আপলোড): `photoFile` সিলেক্ট করা থাকলে আগে ImgBB-তে ছবি আপলোড করে `imageUrl` নেওয়া হবে।
+      // নিরাপত্তার কারণে ImgBB API Key কখনোই এই ক্লায়েন্ট ফাইলে রাখা যাবে না (`GEMINI.md` নিয়ম)।
+      // এর বদলে ব্যাকএন্ডের `POST /api/v1/upload` এন্ডপয়েন্টে `FormData` দিয়ে `photoFile` পাঠানো হবে:
+      //   let imageUrl: string | undefined
+      //   if (photoFile) {
+      //     const formData = new FormData()
+      //     formData.append("image", photoFile)
+      //     const uploadRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/upload`, {
+      //       method: "POST",
+      //       body: formData,
+      //     })
+      //     const uploadData = await uploadRes.json()
+      //     imageUrl = uploadData.data.url
+      //   }
+      void photoFile
 
-    setNotice(
-      "Registration UI is ready. ImgBB upload (via backend /api/v1/upload) and BetterAuth will be connected next."
-    )
-    setIsSubmitting(false)
+      // BetterAuth-এর মাধ্যমে নতুন customer অ্যাকাউন্ট তৈরি করা হচ্ছে (role সার্ভার থেকে অটো সেট হয়)
+      const { error } = await authClient.signUp.email({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      })
+
+      if (error) {
+        setServerError(
+          error.message || "Could not create your account. Please try again."
+        )
+        return
+      }
+
+      // সফলভাবে রেজিস্ট্রেশন ও অটো-সাইন-ইন হলে হোম পেজে রিডাইরেক্ট করে সার্ভার ডাটা রিফ্রেশ করা হচ্ছে
+      router.push("/")
+      router.refresh()
+    } catch {
+      setServerError(
+        "Unable to reach the server. Please make sure the backend is running."
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
-  // গুগল সাইন-আপ বাটনে ক্লিক করলে প্রস্তুত থাকার বার্তা দেখানো হচ্ছে
+  // গুগল সাইন-আপ বাটনে ক্লিক করলে Google OAuth কনফিগার না হওয়া পর্যন্ত তথ্যমূলক বার্তা দেখানো হচ্ছে
   const handleGoogleSignUp = () => {
     setErrors({})
-    // BetterAuth যুক্ত হলে এই জায়গায় আসল `signIn.social({ provider: "google" })` কল বসানো হবে
+    setServerError(null)
+    // BetterAuth-এ Google OAuth চালু হলে এখানে `authClient.signIn.social({ provider: "google" })` বসবে
     setNotice(
-      "Google sign-up will be enabled once BetterAuth OAuth is configured."
+      "Google sign-up will be enabled once Google OAuth credentials are configured on the server."
     )
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      {/* অথেনটিকেশন ও ইমেজ আপলোড যুক্ত হওয়ার আগ পর্যন্ত পরিষ্কার তথ্যমূলক বার্তা */}
+      {/* সার্ভার থেকে আসা রেজিস্ট্রেশন ত্রুটির বার্তা */}
+      {serverError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-xs leading-relaxed text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{serverError}</span>
+        </div>
+      )}
+
+      {/* এখনো যুক্ত না হওয়া ফিচার (যেমন Google OAuth) সম্পর্কে তথ্যমূলক বার্তা */}
       {notice && (
         <div
           role="status"
