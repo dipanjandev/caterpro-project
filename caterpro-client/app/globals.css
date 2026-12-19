@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Tailwind v4-এ এই লাইনটি রাখা হয়েছে যাতে ইউজারের OS বা ব্রাউজারে Dark Mode চালু থাকলেও
+ * অটোমেটিকভাবে কোনো `dark:` স্টাইল সক্রিয় না হয়। আমাদের অ্যাপ শুধু Light Mode-এ চলবে
+ * (যেহেতু আমরা কোথাও `.dark` ক্লাস যোগ করছি না)।
+ */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* ফন্ট টোকেন: হেডিংয়ে Playfair Display এবং বডি/টেবিলে Inter */
+  --font-heading: var(--font-playfair), ui-serif, Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* CaterPro ব্র্যান্ড কালার (DESIGN.md অনুযায়ী) */
+  --color-primary-hover: var(--primary-hover);
+  --color-gold: var(--gold);
+  --color-gold-hover: var(--gold-hover);
+  --color-gold-foreground: var(--gold-foreground);
+
+  /* shadcn/ui স্ট্যান্ডার্ড টোকেন ম্যাপিং */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  /* রেডিয়াস টোকেন: বাটন/ইনপুট rounded-lg, কার্ড/প্যানেল rounded-xl */
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-md: calc(var(--radius) * 0.875);
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
+}
+
+/* Light Mode Only কালার প্যালেট (60-30-10 রুল, DESIGN.md অনুযায়ী) */
+:root {
+  /* ৬০% নিউট্রাল সারফেস */
+  --background: #faf8f5;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --border: #e7e5e4;
+  --input: #e7e5e4;
+
+  /* ৩০% টাইপোগ্রাফি ও কনট্রাস্ট */
+  --foreground: #1c1917;
+  --card-foreground: #1c1917;
+  --popover-foreground: #1c1917;
+  --muted: #f2eee9;
+  --muted-foreground: #57534e;
+
+  /* ১০% ব্র্যান্ড কালার: Deep Maroon ও Soft Gold */
+  --primary: #881337;
+  --primary-hover: #6b0f2b;
+  --primary-foreground: #ffffff;
+  --gold: #b45309;
+  --gold-hover: #92400e;
+  --gold-foreground: #ffffff;
+
+  /* সফট হোভার ও সেকেন্ডারি সারফেস (ড্রপডাউন/ট্যাব পরিষ্কার রাখার জন্য) */
+  --secondary: #f5f2ee;
+  --secondary-foreground: #1c1917;
+  --accent: #fdf2f4;
+  --accent-foreground: #881337;
+
+  /* ত্রুটি/বাতিল রঙ (Deep Maroon থেকে আলাদা রাখতে উজ্জ্বল Rose/Red) */
+  --destructive: #e11d48;
+  --ring: #881337;
+
+  /* ড্যাশবোর্ড চার্ট প্যালেট */
+  --chart-1: #881337;
+  --chart-2: #b45309;
+  --chart-3: #57534e;
+  --chart-4: #d6d3d1;
+  --chart-5: #1c1917;
+
+  /* বেস বর্ডার রেডিয়াস (rounded-lg = 8px) */
+  --radius: 0.5rem;
+
+  /* ড্যাশবোর্ড সাইডবার (পরিষ্কার লাইট থিম) */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: #881337;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fdf2f4;
+  --sidebar-accent-foreground: #881337;
+  --sidebar-border: #e7e5e4;
+  --sidebar-ring: #881337;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  /* সব হেডিংয়ে অটোমেটিকভাবে Playfair Display ফন্ট প্রযোজ্য হবে */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+  }
+}

@@ -12,7 +12,7 @@
 - [ ] Add `POST /api/v1/upload` image upload endpoint (Cloudinary/ImgBB)
 
 ### Frontend Base Setup (`caterpro-client/`)
-- [ ] Scaffold Next.js App Router + TypeScript + Tailwind CSS on port `3000`
+- [x] Scaffold Next.js App Router + TypeScript + Tailwind CSS on port `3000`
 - [ ] Initialize `shadcn/ui`, `lucide-react`, and `DESIGN.md` theme (`Playfair Display`, `Inter`, Light Mode tokens)
 - [ ] Configure client `.env.example` (`NEXT_PUBLIC_API_URL`) and verify CORS with server
 
