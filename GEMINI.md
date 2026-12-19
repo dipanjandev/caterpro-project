@@ -19,6 +19,9 @@
 
 ## 3. Coding Style & Readability
 - **Minimal & Readable Code:** Keep functions short, clean, and easy to read. Avoid overly clever abstractions, complex one-liners, or unnecessary boilerplate.
+- **PascalCase Component Filenames:** Always name every custom React component file in **PascalCase** starting with a capital letter (e.g., `NavBar.tsx`, `NavLinks.tsx`, `BrandLogo.tsx`, `Footer.tsx`) so filenames and component names match consistently. Keep CLI-generated `shadcn/ui` files inside `components/ui/` in lowercase as generated.
+- **Server-First Architecture (SEO, Without Over-Splitting):** Keep pages, layouts, and big static sections as **React Server Components** by default. When a Server Component only needs a small interactive part (e.g., a button, modal, filter, or form), extract just that reusable part into a separate PascalCase Client Component. Do NOT over-split one cohesive interactive component (like `NavBar`) into many tiny micro-files.
+- **Route Group Layout Isolation:** Keep root `app/layout.tsx` minimal (fonts, global CSS, metadata only). Put public `NavBar` and `Footer` inside `app/(main)/layout.tsx` so they never appear inside dashboards (`/dashboard/...`), which use their own layout.
 - **Clear Comments in Bengali (বাংলা):** Always write all code comments and JSDoc comments strictly in clear, simple **Bengali (বাংলা)** above every important function, middleware, and complex logic block explaining *what* it does and *why*, so the developer can easily understand the codebase in their native language.
 - **Strict TypeScript:** Never use `any`. Always define clear TypeScript interfaces/types and validate all external inputs with Zod.
 - **Reusable RBAC Middleware:** Use a single dynamic `requireRole(allowedRoles)` middleware instead of duplicating separate role guards.

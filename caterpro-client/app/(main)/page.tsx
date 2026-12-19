@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
  */
 export default function Page() {
   return (
-    <main className="flex min-h-svh items-center justify-center p-6">
+    <div className="flex min-h-[calc(100svh-4rem)] items-center justify-center p-6">
       <section className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm transition-shadow hover:shadow-md">
         <p className="text-xs font-medium tracking-wider text-gold uppercase">
           Theme Setup Complete
@@ -23,6 +23,6 @@ export default function Page() {
           <Button variant="outline">Sign In</Button>
         </div>
       </section>
-    </main>
+    </div>
   )
 }
