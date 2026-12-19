@@ -1,6 +1,8 @@
+import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express, { type Application } from "express";
 import { env } from "./config/env.js";
+import { auth } from "./lib/auth.js";
 import { globalErrorHandler } from "./middlewares/errorHandler.js";
 import { notFoundHandler } from "./middlewares/notFound.js";
 import router from "./routes/index.js";
@@ -14,6 +16,10 @@ app.use(
     credentials: true,
   }),
 );
+
+// BetterAuth-এর সব রুট express.json()-এর আগে মাউন্ট করতে হবে।
+// Express v5-এ wildcard হিসেবে "{*any}" সিনট্যাক্স ব্যবহার করা বাধ্যতামূলক।
+app.all("/api/auth/{*any}", toNodeHandler(auth));
 
 // ইনকামিং রিকোয়েস্টের JSON বডি পার্স করার জন্য মিডলওয়্যার
 app.use(express.json());

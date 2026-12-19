@@ -24,6 +24,12 @@ const envSchema = z.object({
         message: "MONGODB_URI must start with mongodb:// or mongodb+srv://",
       },
     ),
+
+  BETTER_AUTH_SECRET: z
+    .string()
+    .trim()
+    .min(32, { message: "BETTER_AUTH_SECRET must be at least 32 characters" }),
+  BETTER_AUTH_URL: z.string().trim().url().default("http://localhost:5000"),
 });
 
 /**
