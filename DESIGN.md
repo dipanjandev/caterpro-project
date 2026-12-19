@@ -43,3 +43,12 @@ To avoid confusion between our Deep Maroon brand color and error/rejection state
 
 ## 6. Animations (Framer Motion)
 - Use Framer Motion subtly and purposefully (smooth fade-in on scroll, gentle lift on card hover). Avoid heavy, distracting, or cluttered animations.
+
+## 7. Homepage Hero Style Reference (90vh Split Collage, CaterPro Palette)
+Strictly uses CaterPro's fixed colors (`#FAF8F5`, `#FFFFFF`, `#E7E5E4`, `#1C1917`, `#57534E`, `#881337`, `#6B0F2B`, `#B45309`).
+- **90vh Split Layout:** Full-width Deep Maroon gradient band (`min-h-[90svh] lg:h-[90vh]`) with left-aligned copy/CTAs and a right-side 2×2 rounded catering photo collage (`rounded-2xl`, local `public/images/hero-*.jpg` via `next/image`).
+- **Interactive Photo Collage (`motion/react`):** Idle cards float gently up and down on staggered rhythms. Hovering one photo scales it up in full vibrant color with a warm gold border ring and bottom label, while the other three photos scale slightly down with soft grayscale and Deep Maroon color-blending (`mix-blend-multiply`).
+- **Auth-Consistent Rotating Rings:** Two decorative champagne-gold circle rings with dashed inner arcs and orbiting gold beads continuously rotate in opposite directions (top-right clockwise, bottom-left counter-clockwise), matching the Login/Register side panels.
+- **Line-Grid & Mouse-Follow Vibe:** Subtle fine grid background with a GPU-accelerated radial champagne glow and masked bright grid layer following the pointer (`useMotionValue` + `useSpring` + `useMotionTemplate`).
+- **Animation Library:** Use `motion` (`from "motion/react"`), not legacy `framer-motion`, wrapped in `<MotionConfig reducedMotion="user">` with CSS `prefers-reduced-motion` fallbacks.
+

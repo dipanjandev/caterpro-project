@@ -141,3 +141,55 @@
     @apply font-heading;
   }
 }
+
+/*
+ * হোম পেজ হিরো ব্যানারের সূক্ষ্ম লাইন-গ্রিড ব্যাকগ্রাউন্ড ও ঘূর্ণায়মান গোল্ড সার্কেল অ্যানিমেশন।
+ * মাউস যেখানে যাবে সেখানে উজ্জ্বল লাইন-গ্রিড লেয়ারটি সোনালি আভায় ফুটে উঠবে।
+ * সব অ্যানিমেশন GPU-বান্ধব এবং Reduced Motion চালু থাকলে বন্ধ থাকে।
+ */
+.hero-line-grid {
+  background-image:
+    linear-gradient(to right, rgba(250, 248, 245, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 248, 245, 0.065) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.hero-line-grid-bright {
+  background-image:
+    linear-gradient(to right, rgba(253, 230, 138, 0.34) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(253, 230, 138, 0.34) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@keyframes hero-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hero-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.hero-orbit-cw {
+  animation: hero-orbit-cw 34s linear infinite;
+}
+
+.hero-orbit-ccw {
+  animation: hero-orbit-ccw 40s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-orbit-cw,
+  .hero-orbit-ccw {
+    animation: none;
+  }
+}
