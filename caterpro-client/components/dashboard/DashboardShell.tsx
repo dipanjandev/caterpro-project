@@ -1,0 +1,67 @@
+import { BrandLogo } from "@/components/layout/BrandLogo"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarInset,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { TooltipProvider } from "@/components/ui/tooltip"
+
+interface DashboardShellProps {
+  children: React.ReactNode
+}
+
+/**
+ * সব ড্যাশবোর্ড পেজের (`/dashboard/...`) মূল রেসপন্সিভ শেল।
+ * এখানে `variant="inset"` (সাদা সাইডবার + Soft Ivory ইনসেট কন্টেন্ট কার্ড) এবং
+ * `collapsible="icon"` (ডেস্কটপে আইকন-আকারে ছোট করার সুবিধা) একসাথে ব্যবহার করা হয়েছে।
+ * মোবাইলে shadcn `Sidebar` নিজে থেকেই এটিকে `Sheet` ড্রয়ারে রূপান্তর করে দেয়।
+ * আপাতত সাইডবারের মেনু ও ফুটার স্লট খালি রাখা হয়েছে—পরে রোল অনুযায়ী যুক্ত করা হবে।
+ */
+export function DashboardShell({ children }: DashboardShellProps) {
+  return (
+    <TooltipProvider>
+      <SidebarProvider>
+        <Sidebar variant="inset" collapsible="icon">
+          {/* সাইডবারের শীর্ষে ব্র্যান্ড লোগো; হেডারের উচ্চতার সাথে মিল রেখে h-14 করা হয়েছে */}
+          <SidebarHeader className="h-14 justify-center px-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
+            <BrandLogo collapseToIcon />
+          </SidebarHeader>
+
+          <Separator className="bg-sidebar-border" />
+
+          {/* ভবিষ্যতের রোলভিত্তিক মেনু আইটেমের জন্য সংরক্ষিত খালি এরিয়া */}
+          <SidebarContent />
+
+          {/* ভবিষ্যতের ইউজার প্রোফাইল / সাইন-আউট অ্যাকশনের জন্য সংরক্ষিত খালি ফুটার */}
+          <SidebarFooter />
+
+          {/* ডেস্কটপে সাইডবারের কিনারায় ক্লিক করেও ছোট-বড় করার রেল */}
+          <SidebarRail />
+        </Sidebar>
+
+        {/* মূল ইনসেট কন্টেন্ট এরিয়া (হালকা বর্ডার ও রাউন্ডেড কোণসহ) */}
+        <SidebarInset className="overflow-x-clip border border-transparent md:border-border/80">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/80 bg-card/80 px-4 backdrop-blur md:rounded-t-xl">
+            <SidebarTrigger className="-ml-1 text-foreground" />
+            <Separator
+              orientation="vertical"
+              className="mr-1 h-4 data-[orientation=vertical]:self-center"
+            />
+            <span className="font-heading text-base font-semibold text-foreground">
+              Dashboard
+            </span>
+          </header>
+
+          {/* প্রতিটি ড্যাশবোর্ড পেজের মূল কন্টেন্ট এখানে রেন্ডার হবে */}
+          <div className="flex-1 p-4 sm:p-6">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
+  )
+}

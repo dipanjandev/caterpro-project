@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils"
 interface BrandLogoProps {
   /** মোবাইল মেনু থেকে লোগোতে ক্লিক করলে মেনু বন্ধ করার ঐচ্ছিক কলব্যাক */
   onClick?: () => void
+  /** সাইডবার আইকন-মোডে ছোট হলে শুধু আইকন দেখানোর ঐচ্ছিক ফ্ল্যাগ */
+  collapseToIcon?: boolean
   /** প্রয়োজন অনুযায়ী অতিরিক্ত স্টাইল যোগ করার জন্য */
   className?: string
 }
@@ -16,20 +18,41 @@ interface BrandLogoProps {
  * কোনো `"use client"` না থাকায় এটি Server ও Client—দুই ধরনের কম্পোনেন্টেই কাজ করে।
  * সাধারণ রেস্টুরেন্টের চামচ-ছুরির বদলে ক্যাটারিং সার্ভিসের প্রতীক হিসেবে `HandPlatter` ব্যবহার করা হয়েছে।
  */
-export function BrandLogo({ onClick, className }: BrandLogoProps) {
+export function BrandLogo({
+  onClick,
+  collapseToIcon = false,
+  className,
+}: BrandLogoProps) {
   return (
     <Link
       href="/"
       onClick={onClick}
       className={cn(
         "group inline-flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        collapseToIcon && "group-data-[collapsible=icon]:gap-0",
         className
       )}
     >
-      <span className="flex size-9.5 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm ring-1 ring-gold/35 transition-transform duration-200 group-hover:scale-105">
-        <HandPlatter className="size-5" strokeWidth={1.75} />
+      <span
+        className={cn(
+          "flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm ring-1 ring-gold/35 transition-transform duration-200 group-hover:scale-105",
+          collapseToIcon && "group-data-[collapsible=icon]:size-8"
+        )}
+      >
+        <HandPlatter
+          className={cn(
+            "size-5",
+            collapseToIcon && "group-data-[collapsible=icon]:size-4"
+          )}
+          strokeWidth={1.75}
+        />
       </span>
-      <span className="flex flex-col leading-none">
+      <span
+        className={cn(
+          "flex flex-col leading-none",
+          collapseToIcon && "group-data-[collapsible=icon]:hidden"
+        )}
+      >
         <span className="font-heading text-[21px] font-bold tracking-tight text-foreground">
           Cater<span className="text-primary">Pro</span>
         </span>
