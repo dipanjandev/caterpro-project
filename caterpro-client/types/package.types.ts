@@ -7,6 +7,15 @@ export interface CreatedPackageData {
 }
 
 /**
+ * DELETE /api/v1/packages/:id সফল হলে ব্যাকএন্ড থেকে প্রাপ্ত আর্কাইভ/ডিলিট রেসপন্স ডেটা।
+ */
+export interface DeletePackageData {
+  package: Omit<CateringPackage, "categoryId"> & { categoryId: string }
+  mode: "archived" | "deleted"
+  alreadyArchived: boolean
+}
+
+/**
  * প্যাকেজের ভেতরে এম্বেডেড প্রতিটি মেনু আইটেমের টাইপ।
  * সার্ভারের IMenuItem স্কিমার JSON ফরম্যাটের সাথে মিলিয়ে রাখা হয়েছে।
  */

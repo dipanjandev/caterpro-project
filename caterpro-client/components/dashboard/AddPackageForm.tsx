@@ -28,7 +28,10 @@ import {
 import { authClient } from "@/lib/auth-client"
 import type { ApiResponse, UploadedImageData } from "@/types/api.types"
 import type { CategoryOption } from "@/types/category.types"
-import type { CreatedPackageData } from "@/types/package.types"
+import type {
+  CateringPackage,
+  CreatedPackageData,
+} from "@/types/package.types"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -77,6 +80,17 @@ interface PackageFormState {
 }
 
 type SubmitStage = "idle" | "uploading" | "saving"
+
+interface AddPackageFormProps {
+  /** এডিট মোডে ব্যবহার করার জন্য বিদ্যমান প্যাকেজ ডেটা */
+  initialPackage?: CateringPackage
+  /** নতুন প্যাকেজ সফলভাবে তৈরি হলে প্যারেন্টকে জানাতে ব্যবহৃত কলব্যাক */
+  onCreated?: (packageName: string) => void
+  /** বিদ্যমান প্যাকেজ সফলভাবে আপডেট হলে প্যারেন্টকে জানাতে ব্যবহৃত কলব্যাক */
+  onSaved?: (updatedPackage: CateringPackage) => void
+  /** বাতিল বা ফিরে যাওয়ার বাটনের কলব্যাক (এডিট বা ম্যানেজ ভিউতে ব্যবহৃত) */
+  onCancel?: () => void
+}
 
 // খালি ফর্মের প্রাথমিক মান — রিসেট করার সময়ও এটিই পুনরায় ব্যবহৃত হবে
 const INITIAL_FORM_STATE: PackageFormState = {
@@ -166,28 +180,58 @@ async function requestCategories(
 }
 
 /**
- * ক্যাটারিং ম্যানেজারের জন্য নতুন প্যাকেজ তৈরির ফর্ম।
+ * ক্যাটারিং ম্যানেজারের জন্য নতুন প্যাকেজ তৈরি ও বিদ্যমান প্যাকেজ এডিটের শেয়ার্ড ফর্ম।
  * ১) GET /api/v1/categories থেকে আসল ক্যাটাগরি লোড করে।
- * ২) সাবমিট করলে POST /api/v1/upload দিয়ে কভার ছবি ImgBB-তে আপলোড করে।
- * ৩) প্রাপ্ত ছবির URL ও ফর্ম ডেটা POST /api/v1/packages-এ পাঠিয়ে ডাটাবেসে সেভ করে।
+ * ২) নতুন কভার ছবি বাছাই করা হলে POST /api/v1/upload দিয়ে ImgBB-তে আপলোড করে।
+ * ৩) create মোডে POST /api/v1/packages এবং edit মোডে PATCH /api/v1/packages/:id কল করে।
  */
-export function AddPackageForm() {
+export function AddPackageForm({
+  initialPackage,
+  onCreated,
+  onSaved,
+  onCancel,
+}: AddPackageFormProps) {
+  const isEditMode = Boolean(initialPackage)
   const { data: session, isPending: isSessionPending } = authClient.useSession()
 
-  const [formState, setFormState] =
-    useState<PackageFormState>(INITIAL_FORM_STATE)
-  const [menuItems, setMenuItems] = useState<MenuItemDraft[]>(() => [
-    createEmptyMenuItem("item-1"),
-  ])
+  const [formState, setFormState] = useState<PackageFormState>(() =>
+    initialPackage
+      ? {
+          name: initialPackage.name,
+          categoryId: initialPackage.categoryId._id,
+          description: initialPackage.description,
+          pricePerPerson: String(initialPackage.pricePerPerson),
+          minGuestCount: String(initialPackage.minGuestCount),
+          isAvailable: initialPackage.isAvailable,
+          additionalInfo: initialPackage.additionalInfo ?? "",
+        }
+      : INITIAL_FORM_STATE
+  )
+  const [menuItems, setMenuItems] = useState<MenuItemDraft[]>(() => {
+    if (initialPackage && initialPackage.menuItems.length > 0) {
+      return initialPackage.menuItems.map((item, index) => ({
+        localId: item._id ?? `existing-${index + 1}`,
+        name: item.name,
+        foodCategory: item.foodCategory,
+        description: item.description ?? "",
+        image: item.image ?? "",
+      }))
+    }
+    return initialPackage ? [] : [createEmptyMenuItem("item-1")]
+  })
 
   const [categories, setCategories] = useState<CategoryOption[]>([])
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true)
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
 
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null)
-  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null)
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(
+    () => initialPackage?.image ?? null
+  )
   // একই ছবি একবার আপলোড হয়ে গেলে পুনরায় আপলোড এড়াতে URL ক্যাশ করা হয়
-  const [uploadedCoverUrl, setUploadedCoverUrl] = useState<string | null>(null)
+  const [uploadedCoverUrl, setUploadedCoverUrl] = useState<string | null>(
+    () => initialPackage?.image ?? null
+  )
   const [imageError, setImageError] = useState<string | null>(null)
 
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle")
@@ -195,7 +239,9 @@ export function AddPackageForm() {
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
 
   // প্রতিটি নতুন মেনু আইটেমের ইউনিক আইডি তৈরি করতে কাউন্টার রেফ
-  const nextItemIdRef = useRef<number>(2)
+  const nextItemIdRef = useRef<number>(
+    initialPackage ? initialPackage.menuItems.length + 1 : 2
+  )
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const isSubmitting = submitStage !== "idle"
 
@@ -248,10 +294,10 @@ export function AddPackageForm() {
     }
   }
 
-  // লোকাল অবজেক্ট URL মেমোরি লিক এড়াতে আনমাউন্ট বা ছবি পরিবর্তনের সময় revoke করা হয়
+  // লোকাল blob অবজেক্ট URL মেমোরি লিক এড়াতে আনমাউন্ট বা পরিবর্তনের সময় revoke করা হয়
   useEffect(() => {
     return () => {
-      if (coverPreviewUrl) {
+      if (coverPreviewUrl && coverPreviewUrl.startsWith("blob:")) {
         URL.revokeObjectURL(coverPreviewUrl)
       }
     }
@@ -305,8 +351,8 @@ export function AddPackageForm() {
       return
     }
 
-    // নতুন ছবি বাছাই করলে আগের প্রিভিউ ও ক্যাশ করা আপলোড URL পরিষ্কার করা হয়
-    if (coverPreviewUrl) {
+    // নতুন ছবি বাছাই করলে আগের লোকাল প্রিভিউ ও ক্যাশ করা আপলোড URL পরিষ্কার করা হয়
+    if (coverPreviewUrl && coverPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(coverPreviewUrl)
     }
 
@@ -318,7 +364,7 @@ export function AddPackageForm() {
 
   // নির্বাচিত কভার ছবি মুছে ফেলার হ্যান্ডলার
   function handleRemoveCoverImage() {
-    if (coverPreviewUrl) {
+    if (coverPreviewUrl && coverPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(coverPreviewUrl)
     }
     setCoverImageFile(null)
@@ -402,7 +448,7 @@ export function AddPackageForm() {
     setImageError(null)
 
     const managerId = session?.user?.id
-    if (!managerId) {
+    if (!isEditMode && !managerId) {
       setSubmitError("Please sign in to create a package.")
       return
     }
@@ -448,8 +494,7 @@ export function AddPackageForm() {
       }
 
       // ধাপ ২: ফাঁকা ঐচ্ছিক ফিল্ড বাদ দিয়ে ব্যাকএন্ডের Zod স্কিমা অনুযায়ী পেলোড তৈরি
-      const packagePayload = {
-        managerId,
+      const sharedPackageFields = {
         categoryId: formState.categoryId,
         name: trimmedName,
         description: trimmedDescription,
@@ -467,24 +512,56 @@ export function AddPackageForm() {
       }
 
       setSubmitStage("saving")
-      const response = await fetch(`${API_BASE_URL}/api/v1/packages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify(packagePayload),
-      })
 
-      const payload = await safeParseJson<CreatedPackageData>(response)
+      if (isEditMode && initialPackage) {
+        const response = await fetch(
+          `${API_BASE_URL}/api/v1/packages/${initialPackage._id}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            credentials: "include",
+            body: JSON.stringify(sharedPackageFields),
+          }
+        )
 
-      if (!response.ok || !payload?.success) {
-        throw new Error(formatApiError(payload, "Failed to create package."))
+        const payload = await safeParseJson<CateringPackage>(response)
+
+        if (!response.ok || !payload?.success || !payload.data) {
+          throw new Error(formatApiError(payload, "Failed to update package."))
+        }
+
+        setSubmitSuccess(
+          `Package "${payload.data.name}" has been updated successfully.`
+        )
+        onSaved?.(payload.data)
+      } else {
+        const response = await fetch(`${API_BASE_URL}/api/v1/packages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            managerId,
+            ...sharedPackageFields,
+          }),
+        })
+
+        const payload = await safeParseJson<CreatedPackageData>(response)
+
+        if (!response.ok || !payload?.success) {
+          throw new Error(formatApiError(payload, "Failed to create package."))
+        }
+
+        const createdName = payload.data?.name ?? trimmedName
+        resetForm(true)
+        setSubmitSuccess(
+          `Package "${createdName}" has been created successfully.`
+        )
+        onCreated?.(createdName)
       }
-
-      const createdName = payload.data?.name ?? trimmedName
-      resetForm(true)
-      setSubmitSuccess(`Package "${createdName}" has been created successfully.`)
     } catch (error: unknown) {
       const message =
         error instanceof Error
@@ -1000,7 +1077,7 @@ export function AddPackageForm() {
                     </button>
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
-                    Selected: {coverImageFile?.name}
+                    Selected: {coverImageFile?.name ?? "Current cover image"}
                     {uploadedCoverUrl ? " (uploaded)" : ""}
                   </p>
                 </div>
@@ -1048,8 +1125,7 @@ export function AddPackageForm() {
                 size="lg"
                 disabled={
                   isSubmitting ||
-                  isSessionPending ||
-                  !session?.user ||
+                  (!isEditMode && (isSessionPending || !session?.user)) ||
                   categoriesLoading
                 }
                 className="w-full font-medium shadow-sm"
@@ -1059,26 +1135,42 @@ export function AddPackageForm() {
                     <Loader2 className="size-4 animate-spin" />
                     {submitStage === "uploading"
                       ? "Uploading Image..."
-                      : "Saving Package..."}
+                      : isEditMode
+                        ? "Updating Package..."
+                        : "Saving Package..."}
                   </>
                 ) : (
                   <>
                     <Save className="size-4" />
-                    Save Package
+                    {isEditMode ? "Update Package" : "Save Package"}
                   </>
                 )}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                disabled={isSubmitting}
-                onClick={() => resetForm(false)}
-                className="w-full"
-              >
-                <RotateCcw className="size-4" />
-                Reset Form
-              </Button>
+              {isEditMode || onCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={isSubmitting}
+                  onClick={() => (onCancel ? onCancel() : resetForm(false))}
+                  className="w-full"
+                >
+                  <X className="size-4" />
+                  Cancel
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={isSubmitting}
+                  onClick={() => resetForm(false)}
+                  className="w-full"
+                >
+                  <RotateCcw className="size-4" />
+                  Reset Form
+                </Button>
+              )}
             </CardContent>
           </Card>
         </div>
