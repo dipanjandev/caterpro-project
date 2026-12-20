@@ -5,3 +5,45 @@ export interface CreatedPackageData {
   _id: string
   name: string
 }
+
+/**
+ * প্যাকেজের ভেতরে এম্বেডেড প্রতিটি মেনু আইটেমের টাইপ।
+ * সার্ভারের IMenuItem স্কিমার JSON ফরম্যাটের সাথে মিলিয়ে রাখা হয়েছে।
+ */
+export interface MenuItem {
+  _id?: string
+  name: string
+  description?: string
+  foodCategory: string
+  image?: string
+}
+
+/**
+ * প্যাকেজ তালিকা ও ডিটেইলস রেসপন্সে populate হয়ে আসা ক্যাটাগরির সংক্ষিপ্ত টাইপ।
+ */
+export interface PopulatedCategory {
+  _id: string
+  name: string
+}
+
+/**
+ * GET /api/v1/packages এবং GET /api/v1/packages/:id থেকে প্রাপ্ত ক্যাটারিং প্যাকেজের পূর্ণ টাইপ।
+ * MongoDB-এর ObjectId ও Date মানগুলো JSON রেসপন্সে string হিসেবে আসে।
+ */
+export interface CateringPackage {
+  _id: string
+  managerId: string
+  categoryId: PopulatedCategory
+  name: string
+  description: string
+  image: string
+  pricePerPerson: number
+  minGuestCount: number
+  isAvailable: boolean
+  isArchived: boolean
+  isFeatured: boolean
+  menuItems: MenuItem[]
+  additionalInfo?: string
+  createdAt?: string
+  updatedAt?: string
+}
