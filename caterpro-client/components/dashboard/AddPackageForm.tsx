@@ -26,6 +26,9 @@ import {
 } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
+import type { ApiResponse, UploadedImageData } from "@/types/api.types"
+import type { CategoryOption } from "@/types/category.types"
+import type { CreatedPackageData } from "@/types/package.types"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -54,32 +57,6 @@ const FOOD_CATEGORY_SUGGESTIONS = [
 // ইমেজ আপলোডের অনুমোদিত ফরম্যাট ও সর্বোচ্চ সাইজ (২ MB — ব্যাকএন্ডের Multer রুলের সাথে মিলিয়ে)
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024
-
-interface CategoryOption {
-  _id: string
-  name: string
-}
-
-interface ApiErrorDetail {
-  path?: string
-  message: string
-}
-
-interface ApiResponse<T> {
-  success: boolean
-  message: string
-  data?: T
-  errorDetails?: ApiErrorDetail[]
-}
-
-interface UploadedImageData {
-  url: string
-}
-
-interface CreatedPackageData {
-  _id: string
-  name: string
-}
 
 interface MenuItemDraft {
   localId: string

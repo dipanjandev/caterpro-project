@@ -29,22 +29,7 @@ import {
 } from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
-
-/**
- * সিস্টেমে থাকা তিনটি অনুমোদিত ইউজার রোল।
- * এই টাইপ দিয়েই ইউজারের নিজস্ব ড্যাশবোর্ড লিংক নির্ধারণ করা হয়।
- */
-export type NavUserRole = "customer" | "manager" | "admin"
-
-/**
- * ন্যাভবারে লগইন করা ইউজারের প্রয়োজনীয় তথ্য দেখানোর টাইপ।
- */
-export interface NavUser {
-  name: string
-  email: string
-  role: NavUserRole
-  image: string | null
-}
+import type { NavUser, UserRole } from "@/types/auth.types"
 
 interface NavLinkItem {
   label: string
@@ -74,7 +59,7 @@ function isActiveRoute(pathname: string, href: string): boolean {
  * BetterAuth সেশন ইউজার অবজেক্ট থেকে নিরাপদভাবে রোল বের করে।
  * কোনো `any` বা অনিরাপদ টাইপ কাস্ট না করেই ভ্যালিড রোল না পেলে "customer" রিটার্ন করে।
  */
-function getSessionUserRole(user: object): NavUserRole {
+function getSessionUserRole(user: object): UserRole {
   if ("role" in user) {
     const { role } = user
     if (role === "manager" || role === "admin") {

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
+import type { ApiResponse, UploadedImageData } from "@/types/api.types"
 
 interface RegisterFormErrors {
   name?: string
@@ -35,14 +36,6 @@ interface RegisterFormErrors {
   email?: string
   password?: string
   confirmPassword?: string
-}
-
-interface UploadApiResponse {
-  success?: boolean
-  message?: string
-  data?: {
-    url?: string
-  }
 }
 
 // সাধারণ ইমেইল ফরম্যাট যাচাইয়ের রেজেক্স
@@ -232,7 +225,8 @@ export function RegisterForm() {
           method: "POST",
           body: formData,
         })
-        const uploadData = (await uploadRes.json()) as UploadApiResponse
+        const uploadData =
+          (await uploadRes.json()) as Partial<ApiResponse<UploadedImageData>>
 
         if (!uploadRes.ok || !uploadData.success || !uploadData.data?.url) {
           setServerError(
