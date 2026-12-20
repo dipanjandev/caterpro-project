@@ -27,6 +27,11 @@ export interface PopulatedCategory {
 }
 
 /**
+ * GET /api/v1/packages রুটে ব্যাকএন্ড যে সর্টিং অপশনগুলো সমর্থন করে তার টাইপ।
+ */
+export type PackageSortOption = "price_asc" | "price_desc"
+
+/**
  * GET /api/v1/packages এবং GET /api/v1/packages/:id থেকে প্রাপ্ত ক্যাটারিং প্যাকেজের পূর্ণ টাইপ।
  * MongoDB-এর ObjectId ও Date মানগুলো JSON রেসপন্সে string হিসেবে আসে।
  */
