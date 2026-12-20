@@ -1,11 +1,19 @@
+import Link from "next/link"
+import { UtensilsCrossed } from "lucide-react"
+
 import { BrandLogo } from "@/components/layout/BrandLogo"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
   SidebarHeader,
   SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
@@ -21,7 +29,7 @@ interface DashboardShellProps {
  * এখানে `variant="inset"` (সাদা সাইডবার + Soft Ivory ইনসেট কন্টেন্ট কার্ড) এবং
  * `collapsible="icon"` (ডেস্কটপে আইকন-আকারে ছোট করার সুবিধা) একসাথে ব্যবহার করা হয়েছে।
  * মোবাইলে shadcn `Sidebar` নিজে থেকেই এটিকে `Sheet` ড্রয়ারে রূপান্তর করে দেয়।
- * আপাতত সাইডবারের মেনু ও ফুটার স্লট খালি রাখা হয়েছে—পরে রোল অনুযায়ী যুক্ত করা হবে।
+ * আপাতত সাইডবারে শুধু Packages পেজের মিনিমাল লিংক রাখা হয়েছে; বাকি রোলভিত্তিক মেনু ও ফুটার পরে যুক্ত করা হবে।
  */
 export function DashboardShell({ children }: DashboardShellProps) {
   return (
@@ -35,8 +43,25 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
           <Separator className="bg-sidebar-border" />
 
-          {/* ভবিষ্যতের রোলভিত্তিক মেনু আইটেমের জন্য সংরক্ষিত খালি এরিয়া */}
-          <SidebarContent />
+          {/* আপাতত ম্যানেজারের Packages পেজে যাওয়ার জন্য একটি মিনিমাল লিংক রাখা হয়েছে;
+              বাকি রোলভিত্তিক মেনু আইটেমগুলো পরের ধাপে যুক্ত করা হবে */}
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      tooltip="Packages"
+                      render={<Link href="/dashboard/manager/packages" />}
+                    >
+                      <UtensilsCrossed />
+                      <span>Packages</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
 
           {/* ভবিষ্যতের ইউজার প্রোফাইল / সাইন-আউট অ্যাকশনের জন্য সংরক্ষিত খালি ফুটার */}
           <SidebarFooter />
