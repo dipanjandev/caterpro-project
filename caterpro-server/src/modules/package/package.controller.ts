@@ -1,11 +1,18 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import { type IPackage } from "./package.model.js";
-import { type IPopulatedPackage, packageService } from "./package.service.js";
 import {
+  type DeletePackageResult,
+  type IPopulatedPackage,
+  packageService,
+} from "./package.service.js";
+import {
+  adminPackagesQuerySchema,
   createPackageSchema,
   getPackagesQuerySchema,
+  managerPackagesQuerySchema,
   packageIdParamSchema,
+  updatePackageSchema,
 } from "./package.validation.js";
 
 /**
@@ -57,6 +64,54 @@ export async function getPublicPackages(
 }
 
 /**
+ * GET /api/v1/packages/manage/my কন্ট্রোলার:
+ * ম্যানেজারের নিজের সব প্যাকেজের (Archived-সহ) তালিকা ও পেজিনেশন meta পাঠায়।
+ */
+export async function getManagerPackages(
+  req: Request,
+  res: Response<ApiSuccessResponse<IPopulatedPackage[]>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validatedQuery = managerPackagesQuerySchema.parse(req.query);
+    const result = await packageService.getManagerPackages(validatedQuery);
+
+    res.status(200).json({
+      success: true,
+      message: "Manager packages retrieved successfully.",
+      data: result.packages,
+      meta: result.meta,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/v1/packages/manage/all কন্ট্রোলার:
+ * অ্যাডমিন মডারেশনের জন্য সব ম্যানেজারের প্যাকেজ তালিকা ও পেজিনেশন meta পাঠায়।
+ */
+export async function getAllPackagesForAdmin(
+  req: Request,
+  res: Response<ApiSuccessResponse<IPopulatedPackage[]>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validatedQuery = adminPackagesQuerySchema.parse(req.query);
+    const result = await packageService.getAllPackagesForAdmin(validatedQuery);
+
+    res.status(200).json({
+      success: true,
+      message: "All packages retrieved successfully.",
+      data: result.packages,
+      meta: result.meta,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
  * GET /api/v1/packages/:id কন্ট্রোলার:
  * URL প্যারামিটারের ObjectId যাচাই করে একটি প্যাকেজের বিস্তারিত ডেটা পাঠায়।
  */
@@ -73,6 +128,63 @@ export async function getPublicPackageById(
       success: true,
       message: "Package details retrieved successfully.",
       data: packageDoc,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/v1/packages/:id কন্ট্রোলার:
+ * URL আইডি ও রিকোয়েস্ট বডি Zod দিয়ে যাচাই করে প্যাকেজ এবং এম্বেডেড মেনু আপডেট করে।
+ */
+export async function updatePackage(
+  req: Request,
+  res: Response<ApiSuccessResponse<IPopulatedPackage>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = packageIdParamSchema.parse(req.params);
+    const validatedData = updatePackageSchema.parse(req.body);
+    const updatedPackage = await packageService.updatePackage(
+      id,
+      validatedData,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Package updated successfully.",
+      data: updatedPackage,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/v1/packages/:id কন্ট্রোলার:
+ * প্যাকেজ নিরাপদভাবে আর্কাইভ করে (ভবিষ্যতে বুকিং না থাকলে hard delete সাপোর্ট যুক্ত হবে)।
+ */
+export async function deletePackage(
+  req: Request,
+  res: Response<ApiSuccessResponse<DeletePackageResult>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = packageIdParamSchema.parse(req.params);
+    const result = await packageService.deletePackage(id);
+
+    const message =
+      result.mode === "deleted"
+        ? "Package deleted successfully."
+        : result.alreadyArchived
+          ? "Package is already archived."
+          : "Package archived successfully.";
+
+    res.status(200).json({
+      success: true,
+      message,
+      data: result,
     });
   } catch (error: unknown) {
     next(error);

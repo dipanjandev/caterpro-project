@@ -4,8 +4,11 @@ import { AppError } from "../../utils/AppError.js";
 import { Category } from "../category/category.model.js";
 import { type IPackage, Package } from "./package.model.js";
 import {
+  type AdminPackagesQueryInput,
   type CreatePackageInput,
   type GetPackagesQueryInput,
+  type ManagerPackagesQueryInput,
+  type UpdatePackageInput,
 } from "./package.validation.js";
 
 /**
@@ -29,6 +32,103 @@ export type IPopulatedPackage = Omit<IPackage, "categoryId"> & {
 export interface PackageListResult {
   packages: IPopulatedPackage[];
   meta: PaginationMeta;
+}
+
+/**
+ * প্যাকেজ ডিলিট/আর্কাইভ সার্ভিসের রিটার্ন টাইপ।
+ * ভবিষ্যতে বুকিং না থাকলে "deleted" এবং বুকিং থাকলে "archived" রিটার্ন হবে।
+ */
+export interface DeletePackageResult {
+  package: IPackage;
+  mode: "archived" | "deleted";
+  alreadyArchived: boolean;
+}
+
+/**
+ * কুয়েরি সর্ট প্যারামিটারকে Mongoose সর্ট অবজেক্টে রূপান্তর করে।
+ */
+function buildSortOption(
+  sort?: "price_asc" | "price_desc",
+): Record<string, SortOrder> {
+  if (sort === "price_asc") {
+    return { pricePerPerson: 1, createdAt: -1 };
+  }
+  if (sort === "price_desc") {
+    return { pricePerPerson: -1, createdAt: -1 };
+  }
+  return { createdAt: -1 };
+}
+
+/**
+ * ম্যানেজ লিস্ট (manager ও admin) কুয়েরির জন্য কমন MongoDB ফিল্টার তৈরি করে।
+ */
+function buildManageFilter(
+  query: AdminPackagesQueryInput,
+): Record<string, unknown> {
+  const filter: Record<string, unknown> = {};
+
+  if (query.managerId) {
+    filter.managerId = new Types.ObjectId(query.managerId);
+  }
+
+  if (query.search) {
+    const safePattern = new RegExp(escapeRegex(query.search), "i");
+    filter.$or = [{ name: safePattern }, { description: safePattern }];
+  }
+
+  if (query.category) {
+    filter.categoryId = new Types.ObjectId(query.category);
+  }
+
+  if (query.isAvailable !== undefined) {
+    filter.isAvailable = query.isAvailable === "true";
+  }
+
+  if (query.isArchived !== undefined) {
+    filter.isArchived = query.isArchived === "true";
+  }
+
+  if (query.featured !== undefined) {
+    filter.isFeatured = query.featured === "true";
+  }
+
+  return filter;
+}
+
+/**
+ * প্রদত্ত ফিল্টার অনুযায়ী পেজিনেটেড ও category-populated প্যাকেজ লিস্ট সংগ্রহ করে।
+ */
+async function executePaginatedPackageQuery(
+  filter: Record<string, unknown>,
+  sort: "price_asc" | "price_desc" | undefined,
+  page: number,
+  limit: number,
+): Promise<PackageListResult> {
+  const skip = (page - 1) * limit;
+  const sortOption = buildSortOption(sort);
+
+  // লিস্ট ও মোট সংখ্যা একই সময়ে আনা হচ্ছে যাতে রেসপন্স সময় কম লাগে
+  const [packages, total] = await Promise.all([
+    Package.find(filter)
+      .populate<{ categoryId: PopulatedCategorySummary }>("categoryId", "name")
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limit)
+      .lean<IPopulatedPackage[]>(),
+    Package.countDocuments(filter),
+  ]);
+
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+  return {
+    packages,
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+  };
 }
 
 /**
@@ -112,37 +212,43 @@ async function getPublicPackages(
     filter.isFeatured = query.featured === "true";
   }
 
-  const sortOption: Record<string, SortOrder> =
-    query.sort === "price_asc"
-      ? { pricePerPerson: 1, createdAt: -1 }
-      : query.sort === "price_desc"
-        ? { pricePerPerson: -1, createdAt: -1 }
-        : { createdAt: -1 };
+  return executePaginatedPackageQuery(
+    filter,
+    query.sort,
+    query.page,
+    query.limit,
+  );
+}
 
-  const skip = (query.page - 1) * query.limit;
+/**
+ * ম্যানেজারের নিজের সব প্যাকেজের (Available, Unavailable ও Archived-সহ) তালিকা আনে।
+ */
+async function getManagerPackages(
+  query: ManagerPackagesQueryInput,
+): Promise<PackageListResult> {
+  // TODO: সিকিউরিটি ধাপে managerId কুয়েরি প্যারামের বদলে req.user.id থেকে নিতে হবে।
+  const filter = buildManageFilter(query);
+  return executePaginatedPackageQuery(
+    filter,
+    query.sort,
+    query.page,
+    query.limit,
+  );
+}
 
-  // লিস্ট ও মোট সংখ্যা একই সময়ে আনা হচ্ছে যাতে রেসপন্স সময় কম লাগে
-  const [packages, total] = await Promise.all([
-    Package.find(filter)
-      .populate<{ categoryId: PopulatedCategorySummary }>("categoryId", "name")
-      .sort(sortOption)
-      .skip(skip)
-      .limit(query.limit)
-      .lean<IPopulatedPackage[]>(),
-    Package.countDocuments(filter),
-  ]);
-
-  const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
-
-  return {
-    packages,
-    meta: {
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages,
-    },
-  };
+/**
+ * অ্যাডমিন মডারেশনের জন্য সব ম্যানেজারের প্যাকেজ তালিকা (ফিল্টার ও পেজিনেশনসহ) আনে।
+ */
+async function getAllPackagesForAdmin(
+  query: AdminPackagesQueryInput,
+): Promise<PackageListResult> {
+  const filter = buildManageFilter(query);
+  return executePaginatedPackageQuery(
+    filter,
+    query.sort,
+    query.page,
+    query.limit,
+  );
 }
 
 /**
@@ -166,9 +272,116 @@ async function getPublicPackageById(id: string): Promise<IPopulatedPackage> {
   return packageDoc;
 }
 
+/**
+ * আইডি অনুযায়ী বিদ্যমান ক্যাটারিং প্যাকেজ ও এম্বেডেড menuItems আপডেট করে।
+ * নতুন categoryId পাঠানো হলে সেটি অ্যাক্টিভ আছে কি না তা আগে যাচাই করে নেয়।
+ */
+async function updatePackage(
+  id: string,
+  payload: UpdatePackageInput,
+): Promise<IPopulatedPackage> {
+  const packageDoc = await Package.findById(id);
+
+  if (!packageDoc) {
+    throw new AppError(404, "Package not found.");
+  }
+
+  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে owner manager বা admin কি না তা যাচাই করতে হবে।
+  // TODO: সিকিউরিটি ধাপে শুধু admin-ই isFeatured পরিবর্তন করতে পারবে (manager হলে 403)।
+  if (payload.categoryId !== undefined) {
+    const categoryExists = await Category.exists({
+      _id: payload.categoryId,
+      isActive: true,
+    });
+
+    if (!categoryExists) {
+      throw new AppError(
+        404,
+        "Selected category does not exist or is inactive.",
+      );
+    }
+
+    packageDoc.categoryId = new Types.ObjectId(payload.categoryId);
+  }
+
+  if (payload.name !== undefined) {
+    packageDoc.name = payload.name;
+  }
+  if (payload.description !== undefined) {
+    packageDoc.description = payload.description;
+  }
+  if (payload.image !== undefined) {
+    packageDoc.image = payload.image;
+  }
+  if (payload.pricePerPerson !== undefined) {
+    packageDoc.pricePerPerson = payload.pricePerPerson;
+  }
+  if (payload.minGuestCount !== undefined) {
+    packageDoc.minGuestCount = payload.minGuestCount;
+  }
+  if (payload.isAvailable !== undefined) {
+    packageDoc.isAvailable = payload.isAvailable;
+  }
+  if (payload.isFeatured !== undefined) {
+    packageDoc.isFeatured = payload.isFeatured;
+  }
+  if (payload.menuItems !== undefined) {
+    packageDoc.menuItems = payload.menuItems;
+  }
+  if (payload.additionalInfo !== undefined) {
+    packageDoc.additionalInfo = payload.additionalInfo;
+  }
+
+  await packageDoc.save();
+  await packageDoc.populate<{ categoryId: PopulatedCategorySummary }>(
+    "categoryId",
+    "name",
+  );
+
+  return packageDoc.toObject() as unknown as IPopulatedPackage;
+}
+
+/**
+ * প্যাকেজ নিরাপদভাবে আর্কাইভ বা ডিলিট করে।
+ * Booking মডেল তৈরি হওয়ার আগ পর্যন্ত ঐতিহাসিক রেকর্ড সুরক্ষার স্বার্থে soft-archive
+ * (isArchived: true এবং isAvailable: false) ব্যবহার করা হচ্ছে।
+ */
+async function deletePackage(id: string): Promise<DeletePackageResult> {
+  const packageDoc = await Package.findById(id);
+
+  if (!packageDoc) {
+    throw new AppError(404, "Package not found.");
+  }
+
+  // TODO: সিকিউরিটি ধাপে owner manager বা admin ছাড়া অন্য কেউ ডিলিট/আর্কাইভ করতে পারবে না।
+  // TODO: Booking মডেল তৈরি হলে Booking.exists({ packageId: packageDoc._id }) চেক করতে হবে;
+  //       কোনো বুকিং না থাকলে hard delete, আর বুকিং থাকলে নিচের মতো soft-archive করতে হবে।
+  if (packageDoc.isArchived) {
+    return {
+      package: packageDoc.toObject(),
+      mode: "archived",
+      alreadyArchived: true,
+    };
+  }
+
+  packageDoc.isArchived = true;
+  packageDoc.isAvailable = false;
+  await packageDoc.save();
+
+  return {
+    package: packageDoc.toObject(),
+    mode: "archived",
+    alreadyArchived: false,
+  };
+}
+
 // প্যাকেজ সংক্রান্ত বিজনেস লজিক একসাথে এক্সপোর্ট করা হলো
 export const packageService = {
   createPackage,
   getPublicPackages,
   getPublicPackageById,
+  getManagerPackages,
+  getAllPackagesForAdmin,
+  updatePackage,
+  deletePackage,
 };

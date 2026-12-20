@@ -45,8 +45,8 @@
 
 ### Catering Packages & Embedded Menus (`/api/v1/packages`)
 - [x] Create `Package` Mongoose model with embedded `menuItems[]`
-- [ ] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination)
-- [ ] `GET /api/v1/packages/:id` (Public package details with embedded menu, manager info, and reviews)
+- [x] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination — *inactive manager exclusion pending security pass*)
+- [x] `GET /api/v1/packages/:id` (Public package details with embedded menu — *manager info & reviews pending Users/Reviews modules*)
 - [ ] `GET /api/v1/packages/manage/my` (Manager own packages list)
 - [ ] `GET /api/v1/packages/manage/all` (Admin all packages moderation list)
 - [x] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems` — *auth/RBAC & `isActive` guard pending security pass*)
@@ -100,8 +100,8 @@
 
 ### Public Pages
 - [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero section done; remaining sections pending)*
-- [ ] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
-- [ ] Package Details page (`/packages/[id]`) with embedded `menuItems`, manager info, booking form, and reviews
+- [x] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
+- [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(manager info, booking form & reviews pending upcoming modules)*
 - [ ] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
