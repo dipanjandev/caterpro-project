@@ -8,13 +8,15 @@ import {
   type SubmitEvent,
 } from "react"
 import Image from "next/image"
+import Link from "next/link"
 import {
   AlertCircle,
   Banknote,
   CheckCircle2,
   ImagePlus,
-  Info,
+  Loader2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
@@ -23,6 +25,7 @@ import {
   X,
 } from "lucide-react"
 
+import { authClient } from "@/lib/auth-client"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -35,15 +38,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 
-// আপাতত API সংযোগ ছাড়া UI যাচাইয়ের জন্য ডামি ক্যাটাগরি তালিকা।
-// পরের ধাপে GET /api/v1/categories থেকে আসল ক্যাটাগরি লোড করা হবে।
-const DUMMY_CATEGORIES = [
-  { id: "wedding", name: "Wedding Catering" },
-  { id: "corporate", name: "Corporate Event" },
-  { id: "birthday", name: "Birthday Party" },
-  { id: "holud", name: "Gaye Holud & Mehendi" },
-  { id: "family", name: "Family Gathering" },
-] as const
+// ব্যাকএন্ড API বেস URL (পাবলিক পরিবেশ ভেরিয়েবল থেকে নেওয়া হয়)
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
 
 // মেনু আইটেমের ফুড ক্যাটাগরির জন্য সহজ সাজেশন তালিকা
 const FOOD_CATEGORY_SUGGESTIONS = [
@@ -55,9 +51,35 @@ const FOOD_CATEGORY_SUGGESTIONS = [
   "Beverage",
 ] as const
 
-// ইমেজ আপলোডের অনুমোদিত ফরম্যাট ও সর্বোচ্চ সাইজ (২ MB)
+// ইমেজ আপলোডের অনুমোদিত ফরম্যাট ও সর্বোচ্চ সাইজ (২ MB — ব্যাকএন্ডের Multer রুলের সাথে মিলিয়ে)
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024
+
+interface CategoryOption {
+  _id: string
+  name: string
+}
+
+interface ApiErrorDetail {
+  path?: string
+  message: string
+}
+
+interface ApiResponse<T> {
+  success: boolean
+  message: string
+  data?: T
+  errorDetails?: ApiErrorDetail[]
+}
+
+interface UploadedImageData {
+  url: string
+}
+
+interface CreatedPackageData {
+  _id: string
+  name: string
+}
 
 interface MenuItemDraft {
   localId: string
@@ -76,6 +98,8 @@ interface PackageFormState {
   isAvailable: boolean
   additionalInfo: string
 }
+
+type SubmitStage = "idle" | "uploading" | "saving"
 
 // খালি ফর্মের প্রাথমিক মান — রিসেট করার সময়ও এটিই পুনরায় ব্যবহৃত হবে
 const INITIAL_FORM_STATE: PackageFormState = {
@@ -110,26 +134,144 @@ function createEmptyMenuItem(localId: string): MenuItemDraft {
 }
 
 /**
- * ক্যাটারিং ম্যানেজারের জন্য নতুন প্যাকেজ তৈরির ফর্ম UI।
- * আপাতত শুধু ফ্রন্টএন্ড ইনপুট ফিল্ড, লোকাল ইমেজ প্রিভিউ এবং ডাইনামিক মেনু আইটেম
- * বিল্ডার এখানে রাখা হয়েছে; কোনো API কল এখনো সংযুক্ত করা হয়নি।
+ * ব্যাকএন্ডের ApiErrorResponse থেকে ব্যবহারকারীর বোঝার মতো পরিষ্কার এরর টেক্সট তৈরি করে।
+ */
+function formatApiError(
+  payload: Partial<ApiResponse<unknown>> | null,
+  fallbackMessage: string
+): string {
+  if (!payload) {
+    return fallbackMessage
+  }
+
+  if (payload.errorDetails && payload.errorDetails.length > 0) {
+    const details = payload.errorDetails
+      .map((detail) =>
+        detail.path ? `${detail.path}: ${detail.message}` : detail.message
+      )
+      .join(" | ")
+    return `${payload.message ?? fallbackMessage} (${details})`
+  }
+
+  return payload.message ?? fallbackMessage
+}
+
+/**
+ * JSON রেসপন্স নিরাপদভাবে পার্স করে (নন-JSON সার্ভার এরর এলেও যেন ক্র্যাশ না করে)।
+ */
+async function safeParseJson<T>(
+  response: Response
+): Promise<ApiResponse<T> | null> {
+  try {
+    return (await response.json()) as ApiResponse<T>
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ব্যাকএন্ড থেকে অ্যাক্টিভ ক্যাটাগরি তালিকা সংগ্রহ করে (pure async ফাংশন)।
+ * স্টেট আপডেট আলাদা রাখার ফলে React 19 ESLint ও এরর হ্যান্ডলিং দুটোই পরিষ্কার থাকে।
+ */
+async function requestCategories(
+  signal?: AbortSignal
+): Promise<CategoryOption[]> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/categories`, {
+    signal,
+  })
+  const payload = await safeParseJson<CategoryOption[]>(response)
+
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(formatApiError(payload, "Failed to load categories."))
+  }
+
+  return payload.data
+}
+
+/**
+ * ক্যাটারিং ম্যানেজারের জন্য নতুন প্যাকেজ তৈরির ফর্ম।
+ * ১) GET /api/v1/categories থেকে আসল ক্যাটাগরি লোড করে।
+ * ২) সাবমিট করলে POST /api/v1/upload দিয়ে কভার ছবি ImgBB-তে আপলোড করে।
+ * ৩) প্রাপ্ত ছবির URL ও ফর্ম ডেটা POST /api/v1/packages-এ পাঠিয়ে ডাটাবেসে সেভ করে।
  */
 export function AddPackageForm() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+
   const [formState, setFormState] =
     useState<PackageFormState>(INITIAL_FORM_STATE)
   const [menuItems, setMenuItems] = useState<MenuItemDraft[]>(() => [
     createEmptyMenuItem("item-1"),
   ])
+
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true)
+  const [categoriesError, setCategoriesError] = useState<string | null>(null)
+
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null)
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null)
+  // একই ছবি একবার আপলোড হয়ে গেলে পুনরায় আপলোড এড়াতে URL ক্যাশ করা হয়
+  const [uploadedCoverUrl, setUploadedCoverUrl] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
-  const [submitNotice, setSubmitNotice] = useState<string | null>(null)
+
+  const [submitStage, setSubmitStage] = useState<SubmitStage>("idle")
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
 
   // প্রতিটি নতুন মেনু আইটেমের ইউনিক আইডি তৈরি করতে কাউন্টার রেফ
   const nextItemIdRef = useRef<number>(2)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const isSubmitting = submitStage !== "idle"
 
-  // লোকাল অবজেক্ট URL মেমোরি লিক এড়াতে কম্পোনেন্ট আনমাউন্ট বা ছবি পরিবর্তনের সময় revoke করা হয়
+  // পেজ লোড হওয়ার পর একবার ক্যাটাগরি তালিকা ফেচ করা হয় (AbortController সহ)
+  useEffect(() => {
+    const controller = new AbortController()
+
+    requestCategories(controller.signal)
+      .then((loadedCategories) => {
+        setCategories(loadedCategories)
+        setCategoriesError(null)
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return
+        }
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Could not load categories from the server."
+        setCategoriesError(message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCategoriesLoading(false)
+        }
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [])
+
+  // ক্যাটাগরি লোড ব্যর্থ হলে ম্যানুয়ালি পুনরায় চেষ্টা করার হ্যান্ডলার
+  async function handleRetryCategories() {
+    setCategoriesLoading(true)
+    setCategoriesError(null)
+
+    try {
+      const loadedCategories = await requestCategories()
+      setCategories(loadedCategories)
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not load categories from the server."
+      setCategoriesError(message)
+    } finally {
+      setCategoriesLoading(false)
+    }
+  }
+
+  // লোকাল অবজেক্ট URL মেমোরি লিক এড়াতে আনমাউন্ট বা ছবি পরিবর্তনের সময় revoke করা হয়
   useEffect(() => {
     return () => {
       if (coverPreviewUrl) {
@@ -145,7 +287,8 @@ export function AddPackageForm() {
     >
   ) {
     const { name, value } = event.target
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
     setFormState((prev) => ({
       ...prev,
       [name]: value,
@@ -154,18 +297,20 @@ export function AddPackageForm() {
 
   // প্যাকেজ অ্যাভেইলেবিলিটি চেকবক্স টগল করার হ্যান্ডলার
   function handleAvailabilityChange(event: ChangeEvent<HTMLInputElement>) {
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
     setFormState((prev) => ({
       ...prev,
       isAvailable: event.target.checked,
     }))
   }
 
-  // কভার ছবি নির্বাচন ও ক্লায়েন্ট-সাইড টাইপ/সাইজ যাচাই (আপাতত লোকাল প্রিভিউ মাত্র)
+  // কভার ছবি নির্বাচন ও ক্লায়েন্ট-সাইড টাইপ/সাইজ যাচাই
   function handleCoverImageChange(event: ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0] ?? null
     setImageError(null)
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
 
     if (!selectedFile) {
       return
@@ -183,7 +328,7 @@ export function AddPackageForm() {
       return
     }
 
-    // আগের প্রিভিউ URL থাকলে পরিষ্কার করে নতুনটি সেট করা হয়
+    // নতুন ছবি বাছাই করলে আগের প্রিভিউ ও ক্যাশ করা আপলোড URL পরিষ্কার করা হয়
     if (coverPreviewUrl) {
       URL.revokeObjectURL(coverPreviewUrl)
     }
@@ -191,6 +336,7 @@ export function AddPackageForm() {
     const nextPreviewUrl = URL.createObjectURL(selectedFile)
     setCoverImageFile(selectedFile)
     setCoverPreviewUrl(nextPreviewUrl)
+    setUploadedCoverUrl(null)
   }
 
   // নির্বাচিত কভার ছবি মুছে ফেলার হ্যান্ডলার
@@ -200,6 +346,7 @@ export function AddPackageForm() {
     }
     setCoverImageFile(null)
     setCoverPreviewUrl(null)
+    setUploadedCoverUrl(null)
     setImageError(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
@@ -210,7 +357,8 @@ export function AddPackageForm() {
   function handleAddMenuItem() {
     const newId = `item-${nextItemIdRef.current}`
     nextItemIdRef.current += 1
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
     setMenuItems((prev) => [...prev, createEmptyMenuItem(newId)])
   }
 
@@ -220,7 +368,8 @@ export function AddPackageForm() {
     field: keyof Omit<MenuItemDraft, "localId">,
     value: string
   ) {
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
     setMenuItems((prev) =>
       prev.map((item) =>
         item.localId === localId ? { ...item, [field]: value } : item
@@ -230,46 +379,144 @@ export function AddPackageForm() {
 
   // নির্দিষ্ট মেনু আইটেম তালিকা থেকে বাদ দেয়
   function handleRemoveMenuItem(localId: string) {
-    setSubmitNotice(null)
+    setSubmitError(null)
+    setSubmitSuccess(null)
     setMenuItems((prev) => prev.filter((item) => item.localId !== localId))
   }
 
-  // পুরো ফর্ম প্রাথমিক অবস্থায় ফিরিয়ে আনে
-  function handleReset() {
+  // পুরো ফর্ম প্রাথমিক অবস্থায় ফিরিয়ে আনে (অপশনালভাবে সাকসেস মেসেজ রেখে)
+  function resetForm(keepSuccessMessage = false) {
     setFormState(INITIAL_FORM_STATE)
     setMenuItems([createEmptyMenuItem(`item-${nextItemIdRef.current}`)])
     nextItemIdRef.current += 1
     handleRemoveCoverImage()
-    setSubmitNotice(null)
+    setSubmitError(null)
+    if (!keepSuccessMessage) {
+      setSubmitSuccess(null)
+    }
   }
 
-  // ফর্ম সাবমিট হ্যান্ডলার (React 19-এর SubmitEvent ব্যবহার করা হয়েছে; এখনো API কল যুক্ত হয়নি)
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
+  // কভার ছবি ImgBB আপলোড এন্ডপয়েন্টে পাঠিয়ে URL সংগ্রহ করে
+  async function uploadCoverImage(file: File): Promise<string> {
+    const formData = new FormData()
+    // ব্যাকএন্ডের Multer মিডলওয়্যারে ফিল্ড নাম "image" নির্ধারিত আছে
+    formData.append("image", file)
 
-    // শুধু UI প্রিভিউর জন্য পরিষ্কার পেলোড তৈরি করা হচ্ছে।
-    // পরের ধাপে এখান থেকেই ImgBB আপলোড ও POST /api/v1/packages কল করা হবে।
-    const previewPayload = {
-      name: formState.name.trim(),
-      categoryId: formState.categoryId,
-      description: formState.description.trim(),
-      pricePerPerson: Number(formState.pricePerPerson) || 0,
-      minGuestCount: Number(formState.minGuestCount) || 1,
-      isAvailable: formState.isAvailable,
-      additionalInfo: formState.additionalInfo.trim() || undefined,
-      coverImageFileName: coverImageFile?.name ?? null,
-      menuItems: menuItems.map((item) => ({
-        name: item.name.trim(),
-        foodCategory: item.foodCategory.trim(),
-        description: item.description.trim() || undefined,
-        image: item.image.trim() || undefined,
-      })),
+    const response = await fetch(`${API_BASE_URL}/api/v1/upload`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    })
+
+    const payload = await safeParseJson<UploadedImageData>(response)
+
+    if (!response.ok || !payload?.success || !payload.data?.url) {
+      throw new Error(formatApiError(payload, "Failed to upload cover image."))
     }
 
-    console.info("AddPackageForm preview payload (no API called):", previewPayload)
-    setSubmitNotice(
-      "UI preview only: form data is ready and logged to the console. API submission will be connected in the next step."
-    )
+    return payload.data.url
+  }
+
+  // ফর্ম সাবমিট হ্যান্ডলার: আগে ছবি আপলোড, এরপর প্যাকেজ ডাটাবেসে সংরক্ষণ
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitError(null)
+    setSubmitSuccess(null)
+    setImageError(null)
+
+    const managerId = session?.user?.id
+    if (!managerId) {
+      setSubmitError("Please sign in to create a package.")
+      return
+    }
+
+    if (!coverImageFile && !uploadedCoverUrl) {
+      const msg = "Please select a cover image for this package."
+      setImageError(msg)
+      setSubmitError(msg)
+      return
+    }
+
+    const trimmedName = formState.name.trim()
+    const trimmedDescription = formState.description.trim()
+    const pricePerPerson = Number(formState.pricePerPerson)
+    const minGuestCount = Number(formState.minGuestCount)
+
+    if (trimmedDescription.length < 10) {
+      setSubmitError("Package description must be at least 10 characters.")
+      return
+    }
+
+    if (!Number.isFinite(pricePerPerson) || pricePerPerson < 1) {
+      setSubmitError("Price per person must be at least 1 BDT.")
+      return
+    }
+
+    if (!Number.isInteger(minGuestCount) || minGuestCount < 1) {
+      setSubmitError("Minimum guest count must be a whole number of at least 1.")
+      return
+    }
+
+    try {
+      // ধাপ ১: কভার ছবি এখনো আপলোড না হয়ে থাকলে ImgBB-তে আপলোড করা হয়
+      let coverImageUrl = uploadedCoverUrl
+      if (!coverImageUrl && coverImageFile) {
+        setSubmitStage("uploading")
+        coverImageUrl = await uploadCoverImage(coverImageFile)
+        setUploadedCoverUrl(coverImageUrl)
+      }
+
+      if (!coverImageUrl) {
+        throw new Error("Cover image URL could not be determined.")
+      }
+
+      // ধাপ ২: ফাঁকা ঐচ্ছিক ফিল্ড বাদ দিয়ে ব্যাকএন্ডের Zod স্কিমা অনুযায়ী পেলোড তৈরি
+      const packagePayload = {
+        managerId,
+        categoryId: formState.categoryId,
+        name: trimmedName,
+        description: trimmedDescription,
+        image: coverImageUrl,
+        pricePerPerson,
+        minGuestCount,
+        isAvailable: formState.isAvailable,
+        additionalInfo: formState.additionalInfo.trim() || undefined,
+        menuItems: menuItems.map((item) => ({
+          name: item.name.trim(),
+          foodCategory: item.foodCategory.trim(),
+          description: item.description.trim() || undefined,
+          image: item.image.trim() || undefined,
+        })),
+      }
+
+      setSubmitStage("saving")
+      const response = await fetch(`${API_BASE_URL}/api/v1/packages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify(packagePayload),
+      })
+
+      const payload = await safeParseJson<CreatedPackageData>(response)
+
+      if (!response.ok || !payload?.success) {
+        throw new Error(formatApiError(payload, "Failed to create package."))
+      }
+
+      const createdName = payload.data?.name ?? trimmedName
+      resetForm(true)
+      setSubmitSuccess(`Package "${createdName}" has been created successfully.`)
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while saving the package."
+      setSubmitError(message)
+    } finally {
+      setSubmitStage("idle")
+    }
   }
 
   // শুধু UI প্রিভিউর জন্য সর্বনিম্ন সম্ভাব্য মোট মূল্য দেখানো হচ্ছে।
@@ -286,23 +533,47 @@ export function AddPackageForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* API সংযোগ এখনো বাকি—ব্যবহারকারীকে পরিষ্কারভাবে জানানোর ছোট নোটিশ */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-secondary/30 bg-secondary/10 px-4 py-3 text-sm text-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-secondary" />
-        <p className="leading-relaxed">
-          <span className="font-medium">UI Preview Mode:</span> Category options
-          and cover image upload are using local previews for now. API
-          integration will be wired after you review the layout.
-        </p>
-      </div>
+      {/* সেশন না থাকলে লগইন করার স্পষ্ট বার্তা */}
+      {!isSessionPending && !session?.user ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <p className="leading-relaxed">
+              You are not signed in. Please log in to attach this package to
+              your manager account.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            render={<Link href="/login" />}
+            className="border-destructive/40 text-destructive hover:bg-destructive/10"
+          >
+            Go to Login
+          </Button>
+        </div>
+      ) : null}
 
-      {submitNotice ? (
+      {submitError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <p className="leading-relaxed">{submitError}</p>
+        </div>
+      ) : null}
+
+      {submitSuccess ? (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-accent px-4 py-3 text-sm text-foreground"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
-          <p className="leading-relaxed">{submitNotice}</p>
+          <p className="leading-relaxed">{submitSuccess}</p>
         </div>
       ) : null}
 
@@ -330,6 +601,9 @@ export function AddPackageForm() {
                     name="name"
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={150}
+                    disabled={isSubmitting}
                     value={formState.name}
                     onChange={handleFieldChange}
                     placeholder="e.g. Royal Shahi Wedding Feast"
@@ -345,17 +619,38 @@ export function AddPackageForm() {
                     id="package-category"
                     name="categoryId"
                     required
+                    disabled={categoriesLoading || isSubmitting}
                     value={formState.categoryId}
                     onChange={handleFieldChange}
                     className={SELECT_CLASS}
                   >
-                    <option value="">Select a category</option>
-                    {DUMMY_CATEGORIES.map((category) => (
-                      <option key={category.id} value={category.id}>
+                    <option value="">
+                      {categoriesLoading
+                        ? "Loading categories..."
+                        : categories.length === 0
+                          ? "No categories available"
+                          : "Select a category"}
+                    </option>
+                    {categories.map((category) => (
+                      <option key={category._id} value={category._id}>
                         {category.name}
                       </option>
                     ))}
                   </select>
+
+                  {categoriesError ? (
+                    <div className="flex items-center justify-between gap-2 text-xs text-destructive">
+                      <span className="truncate">{categoriesError}</span>
+                      <button
+                        type="button"
+                        onClick={handleRetryCategories}
+                        className="inline-flex shrink-0 items-center gap-1 font-medium underline underline-offset-2 hover:text-destructive/80"
+                      >
+                        <RefreshCw className="size-3" />
+                        Retry
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -367,14 +662,17 @@ export function AddPackageForm() {
                   id="package-description"
                   name="description"
                   required
+                  minLength={10}
+                  maxLength={2000}
                   rows={4}
+                  disabled={isSubmitting}
                   value={formState.description}
                   onChange={handleFieldChange}
                   placeholder="Describe the dining experience, serving style, and what makes this package special..."
                   className={TEXTAREA_CLASS}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Minimum 10 characters recommended (max 2,000 characters).
+                  Minimum 10 characters required (max 2,000 characters).
                 </p>
               </div>
             </CardContent>
@@ -398,6 +696,7 @@ export function AddPackageForm() {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isSubmitting}
                 onClick={handleAddMenuItem}
                 className="shrink-0 border-primary/30 text-primary hover:bg-accent hover:text-primary"
               >
@@ -432,6 +731,7 @@ export function AddPackageForm() {
                         type="button"
                         variant="ghost"
                         size="sm"
+                        disabled={isSubmitting}
                         onClick={() => handleRemoveMenuItem(item.localId)}
                         className="h-7 px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         aria-label={`Remove menu item ${index + 1}`}
@@ -452,6 +752,9 @@ export function AddPackageForm() {
                           id={`${item.localId}-name`}
                           type="text"
                           required
+                          minLength={2}
+                          maxLength={120}
+                          disabled={isSubmitting}
                           value={item.name}
                           onChange={(event) =>
                             handleMenuItemChange(
@@ -473,6 +776,9 @@ export function AddPackageForm() {
                           id={`${item.localId}-category`}
                           type="text"
                           required
+                          minLength={2}
+                          maxLength={60}
+                          disabled={isSubmitting}
                           list="food-category-options"
                           value={item.foodCategory}
                           onChange={(event) =>
@@ -499,6 +805,8 @@ export function AddPackageForm() {
                         <Input
                           id={`${item.localId}-description`}
                           type="text"
+                          maxLength={500}
+                          disabled={isSubmitting}
                           value={item.description}
                           onChange={(event) =>
                             handleMenuItemChange(
@@ -522,6 +830,7 @@ export function AddPackageForm() {
                         <Input
                           id={`${item.localId}-image`}
                           type="url"
+                          disabled={isSubmitting}
                           value={item.image}
                           onChange={(event) =>
                             handleMenuItemChange(
@@ -570,6 +879,8 @@ export function AddPackageForm() {
                 id="package-additional-info"
                 name="additionalInfo"
                 rows={3}
+                maxLength={1000}
+                disabled={isSubmitting}
                 value={formState.additionalInfo}
                 onChange={handleFieldChange}
                 placeholder="e.g. Chafing dishes and uniformed serving staff included for up to 4 hours."
@@ -609,6 +920,7 @@ export function AddPackageForm() {
                     min={1}
                     step="1"
                     required
+                    disabled={isSubmitting}
                     value={formState.pricePerPerson}
                     onChange={handleFieldChange}
                     placeholder="850"
@@ -630,6 +942,7 @@ export function AddPackageForm() {
                     min={1}
                     step="1"
                     required
+                    disabled={isSubmitting}
                     value={formState.minGuestCount}
                     onChange={handleFieldChange}
                     placeholder="1"
@@ -660,6 +973,7 @@ export function AddPackageForm() {
                   id="package-available"
                   name="isAvailable"
                   type="checkbox"
+                  disabled={isSubmitting}
                   checked={formState.isAvailable}
                   onChange={handleAvailabilityChange}
                   className="mt-0.5 size-4 accent-primary"
@@ -681,10 +995,10 @@ export function AddPackageForm() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 font-heading text-lg text-foreground">
                 <ImagePlus className="size-4 text-primary" />
-                Cover Image
+                Cover Image <span className="text-primary">*</span>
               </CardTitle>
               <CardDescription className="text-muted-foreground">
-                JPG, PNG, or WebP up to 2 MB. Shown on package cards and details.
+                JPG, PNG, or WebP up to 2 MB. Uploaded to ImgBB on save.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -700,15 +1014,17 @@ export function AddPackageForm() {
                     />
                     <button
                       type="button"
+                      disabled={isSubmitting}
                       onClick={handleRemoveCoverImage}
                       aria-label="Remove cover image"
-                      className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-foreground/75 text-background transition-colors hover:bg-foreground"
+                      className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-foreground/75 text-background transition-colors hover:bg-foreground disabled:opacity-50"
                     >
                       <X className="size-4" />
                     </button>
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
                     Selected: {coverImageFile?.name}
+                    {uploadedCoverUrl ? " (uploaded)" : ""}
                   </p>
                 </div>
               ) : (
@@ -723,7 +1039,7 @@ export function AddPackageForm() {
                     Click to select cover photo
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    Local preview only (upload API next)
+                    JPG, PNG, or WebP (max 2 MB)
                   </span>
                 </label>
               )}
@@ -733,6 +1049,7 @@ export function AddPackageForm() {
                 id="package-cover-image"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                disabled={isSubmitting}
                 onChange={handleCoverImageChange}
                 className="sr-only"
               />
@@ -752,16 +1069,34 @@ export function AddPackageForm() {
               <Button
                 type="submit"
                 size="lg"
+                disabled={
+                  isSubmitting ||
+                  isSessionPending ||
+                  !session?.user ||
+                  categoriesLoading
+                }
                 className="w-full font-medium shadow-sm"
               >
-                <Save className="size-4" />
-                Save Package
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {submitStage === "uploading"
+                      ? "Uploading Image..."
+                      : "Saving Package..."}
+                  </>
+                ) : (
+                  <>
+                    <Save className="size-4" />
+                    Save Package
+                  </>
+                )}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="lg"
-                onClick={handleReset}
+                disabled={isSubmitting}
+                onClick={() => resetForm(false)}
                 className="w-full"
               >
                 <RotateCcw className="size-4" />
