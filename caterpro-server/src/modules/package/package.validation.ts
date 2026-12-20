@@ -87,3 +87,92 @@ export const createPackageSchema = z.object({
  * ভ্যালিডেশন শেষে তৈরি হওয়া টাইপ-সেফ ইনপুট টাইপ।
  */
 export type CreatePackageInput = z.infer<typeof createPackageSchema>;
+
+/**
+ * খালি কুয়েরি স্ট্রিং (যেমন ?minPrice=&category=) এলে সেটি undefined-এ রূপান্তর করে,
+ * যাতে Zod ভুল করে "" কে 0 বা অবৈধ আইডি হিসেবে ধরে না নেয়।
+ */
+function emptyStringToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") {
+    return undefined;
+  }
+  return value;
+}
+
+/**
+ * GET /api/v1/packages কুয়েরি প্যারামিটারের ভ্যালিডেশন স্কিমা।
+ * সার্চ, ক্যাটাগরি ফিল্টার, প্রাইস রেঞ্জ, featured, সর্টিং ও পেজিনেশন যাচাই করে।
+ */
+export const getPackagesQuerySchema = z
+  .object({
+    search: z.preprocess(
+      emptyStringToUndefined,
+      z
+        .string()
+        .trim()
+        .max(100, "Search query cannot exceed 100 characters.")
+        .optional(),
+    ),
+    category: z.preprocess(emptyStringToUndefined, objectIdSchema.optional()),
+    minPrice: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: "minPrice must be a valid number." })
+        .finite("minPrice must be a valid number.")
+        .min(0, "minPrice cannot be negative.")
+        .optional(),
+    ),
+    maxPrice: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: "maxPrice must be a valid number." })
+        .finite("maxPrice must be a valid number.")
+        .min(0, "maxPrice cannot be negative.")
+        .optional(),
+    ),
+    featured: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["true", "false"]).optional(),
+    ),
+    sort: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["price_asc", "price_desc"]).optional(),
+    ),
+    page: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: "page must be a valid number." })
+        .int("page must be a whole number.")
+        .min(1, "page must be at least 1.")
+        .default(1),
+    ),
+    limit: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: "limit must be a valid number." })
+        .int("limit must be a whole number.")
+        .min(1, "limit must be at least 1.")
+        .max(50, "limit cannot exceed 50.")
+        .default(10),
+    ),
+  })
+  .refine(
+    (query) =>
+      query.minPrice === undefined ||
+      query.maxPrice === undefined ||
+      query.minPrice <= query.maxPrice,
+    {
+      message: "minPrice cannot be greater than maxPrice.",
+      path: ["minPrice"],
+    },
+  );
+
+/**
+ * GET /api/v1/packages/:id প্যারামিটারের ভ্যালিডেশন স্কিমা।
+ */
+export const packageIdParamSchema = z.object({
+  id: objectIdSchema,
+});
+
+export type GetPackagesQueryInput = z.infer<typeof getPackagesQuerySchema>;
+export type PackageIdParamInput = z.infer<typeof packageIdParamSchema>;

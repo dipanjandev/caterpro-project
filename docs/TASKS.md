@@ -9,20 +9,21 @@
 - [x] Connect MongoDB with Mongoose (`caterpro-db`) and mount central `/api/v1` router
 - [x] Add server availability check route (`GET /api/v1/availability`)
 - [x] Configure server `.env.example` and CORS (`CLIENT_URL` with credentials)
-- [ ] Add `POST /api/v1/upload` image upload endpoint (Cloudinary/ImgBB)
+- [x] Add `POST /api/v1/upload` image upload endpoint (Cloudinary/ImgBB)
 
 ### Frontend Base Setup (`caterpro-client/`)
 - [x] Scaffold Next.js App Router + TypeScript + Tailwind CSS on port `3000`
-- [ ] Initialize `shadcn/ui`, `lucide-react`, and `DESIGN.md` theme (`Playfair Display`, `Inter`, Light Mode tokens)
-- [ ] Configure client `.env.example` (`NEXT_PUBLIC_API_URL`) and verify CORS with server
+- [x] Initialize `shadcn/ui`, `lucide-react`, and `DESIGN.md` theme (`Playfair Display`, `Inter`, Light Mode tokens)
+- [x] Configure client `.env.example` (`NEXT_PUBLIC_API_URL`) and verify CORS with server
+- [x] Extract shared TypeScript types into `caterpro-client/types/` (`api`, `auth`, `category`, `package`)
 
 ### Git & Repository Setup
 - [ ] Split into two separate Git repositories for submission (`caterpro-client` and `caterpro-server`)
 
 ### Authentication & RBAC
-- [ ] Integrate BetterAuth with MongoDB adapter (`/api/auth/...`)
+- [x] Integrate BetterAuth with MongoDB adapter (`/api/auth/...`)
 - [ ] Configure Google social login in BetterAuth
-- [ ] Enable BetterAuth JWT plugin (JWKS endpoint)
+- [x] Enable BetterAuth JWT plugin (JWKS endpoint)
 - [ ] Implement `verifyAuth` middleware on Express (verifying JWT via JWKS using `jose`)
 - [ ] Implement reusable `requireRole(allowedRoles)` middleware on Express
 
@@ -43,12 +44,12 @@
 - [ ] `DELETE /api/v1/categories/:id` (Admin delete/deactivate category)
 
 ### Catering Packages & Embedded Menus (`/api/v1/packages`)
-- [ ] Create `Package` Mongoose model with embedded `menuItems[]`
+- [x] Create `Package` Mongoose model with embedded `menuItems[]`
 - [ ] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination)
 - [ ] `GET /api/v1/packages/:id` (Public package details with embedded menu, manager info, and reviews)
 - [ ] `GET /api/v1/packages/manage/my` (Manager own packages list)
 - [ ] `GET /api/v1/packages/manage/all` (Admin all packages moderation list)
-- [ ] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems`)
+- [x] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems` — *auth/RBAC & `isActive` guard pending security pass*)
 - [ ] `PATCH /api/v1/packages/:id` (Owner Manager / Admin update; `isFeatured` Admin-only)
 - [ ] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise)
 
@@ -91,34 +92,35 @@
 
 ## Milestone 6: Frontend Pages, Dashboards & Polish
 ### Shared Layout & Auth Pages
-- [ ] Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile `Sheet` menu)
+- [x] Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile `Sheet` menu)
 - [ ] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
-- [ ] Login page (`/login`) and Register page (`/register`)
+- [x] Login page (`/login`) and Register page (`/register`)
+- [x] Shared Dashboard layout shell (`DashboardShell.tsx`) with `/dashboard/{customer,manager,admin}` placeholder routes
 - [ ] Not Found (`404`) and Unauthorized pages
 
 ### Public Pages
-- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA
+- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero section done; remaining sections pending)*
 - [ ] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
 - [ ] Package Details page (`/packages/[id]`) with embedded `menuItems`, manager info, booking form, and reviews
 - [ ] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
-- [ ] Dashboard overview (`/dashboard/customer`)
+- [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
 - [ ] Browse packages (`/dashboard/customer/packages`)
 - [ ] My bookings list (`/dashboard/customer/bookings`)
 - [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`)
 - [ ] Profile page (`/dashboard/customer/profile`)
 
 ### Manager Dashboard (`/dashboard/manager`)
-- [ ] Dashboard overview with charts (`/dashboard/manager`)
-- [ ] Packages & embedded menu management (`/dashboard/manager/packages`)
+- [ ] Dashboard overview with charts (`/dashboard/manager`) *(placeholder route ready)*
+- [ ] Packages & embedded menu management (`/dashboard/manager/packages`) *(Add Package form & API done; list/edit/archive pending)*
 - [ ] Booking requests accept/reject (`/dashboard/manager/bookings`)
 - [ ] Event progress transitions (`/dashboard/manager/events`)
 - [ ] Payments overview (`/dashboard/manager/payments`)
 - [ ] Business profile page (`/dashboard/manager/profile`)
 
 ### Admin Dashboard (`/dashboard/admin`)
-- [ ] Dashboard overview with charts (`/dashboard/admin`)
+- [ ] Dashboard overview with charts (`/dashboard/admin`) *(placeholder route ready)*
 - [ ] Managers management (`/dashboard/admin/managers`)
 - [ ] Customers management (`/dashboard/admin/customers`)
 - [ ] Packages moderation & featured toggle (`/dashboard/admin/packages`)
