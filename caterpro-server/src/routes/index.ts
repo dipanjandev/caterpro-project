@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { availabilityRouter } from "../modules/availability/availability.route.js";
 import { categoryRouter } from "../modules/category/category.route.js";
+import { packageRouter } from "../modules/package/package.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
 
 // সব /api/v1 মডিউল রাউট এক জায়গায় যুক্ত করার জন্য সেন্ট্রাল রাউটার
@@ -11,6 +12,9 @@ router.use("/availability", availabilityRouter);
 
 // (/api/v1/categories) ক্যাটাগরি মডিউলের সব রাউট
 router.use("/categories", categoryRouter);
+
+// (/api/v1/packages) ক্যাটারিং প্যাকেজ মডিউলের সব রাউট
+router.use("/packages", packageRouter);
 
 // আপলোড এর রাউট
 router.use("/upload", uploadRouter);
