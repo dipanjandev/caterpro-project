@@ -1,16 +1,21 @@
 import type { Metadata } from "next"
 
+import { AdminUsersManager } from "@/components/dashboard/AdminUsersManager"
+
 export const metadata: Metadata = {
   title: "Customers — Admin Dashboard — CaterPro",
 }
 
 /**
- * অ্যাডমিন ড্যাশবোর্ডের Customers প্লেসহোল্ডার পেজ।
+ * অ্যাডমিন ড্যাশবোর্ডের Customers তালিকা পেজ।
+ * সব নিবন্ধিত কাস্টমার অ্যাকাউন্ট দেখার ও ফিল্টার করার জন্য AdminUsersManager রেন্ডার করে।
  */
 export default function AdminCustomersPage() {
   return (
-    <h1 className="font-heading text-2xl font-semibold text-foreground">
-      Customers
-    </h1>
+    <AdminUsersManager
+      role="customer"
+      title="Customers"
+      description="View and search registered customer accounts and their account statuses."
+    />
   )
 }
