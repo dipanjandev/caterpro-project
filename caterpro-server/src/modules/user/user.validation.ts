@@ -160,7 +160,25 @@ export const createManagerSchema = z.object({
   businessImage: optionalHttpsUrlSchema.optional(),
 });
 
+/**
+ * PATCH /api/v1/users/:id/role প্যারামিটার ভ্যালিডেশন স্কিমা।
+ */
+export const userIdParamSchema = z.object({
+  id: objectIdSchema,
+});
+
+/**
+ * PATCH /api/v1/users/:id/role বডি ভ্যালিডেশন স্কিমা।
+ * অ্যাডমিন ইউজারের রোল নিরাপদভাবে customer, manager বা admin-এ পরিবর্তন করতে পারে।
+ */
+export const updateUserRoleSchema = z.object({
+  role: z.enum(["customer", "manager", "admin"], {
+    error: "Role must be customer, manager, or admin.",
+  }),
+});
+
 export type CreateManagerInput = z.infer<typeof createManagerSchema>;
 export type GetMeQueryInput = z.infer<typeof getMeQuerySchema>;
 export type GetUsersQueryInput = z.infer<typeof getUsersQuerySchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

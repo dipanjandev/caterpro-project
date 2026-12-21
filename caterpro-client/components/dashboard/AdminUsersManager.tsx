@@ -6,6 +6,7 @@ import {
   AlertCircle,
   BadgeCheck,
   Building2,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Mail,
@@ -15,7 +16,10 @@ import {
   Search,
   UserCheck,
   Users,
+  X,
 } from "lucide-react"
+
+import { AddManagerSheet } from "@/components/dashboard/AddManagerSheet"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -214,6 +218,7 @@ export function AdminUsersManager({
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [listError, setListError] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const isManagerView = role === "manager"
   const entityLabel = isManagerView ? "manager" : "customer"
@@ -285,6 +290,16 @@ export function AdminUsersManager({
     setReloadTick((prev) => prev + 1)
   }
 
+  // নতুন ম্যানেজার তৈরি হলে সাফল্যের বার্তা দেখায় এবং প্রথম পেজ থেকে তালিকা রিফ্রেশ করে
+  function handleManagerCreated(manager: UserProfile, message: string) {
+    setSuccessMessage(`${message} (${manager.name} — ${manager.email})`)
+    setSearchInput("")
+    setIsLoading(true)
+    setListError(null)
+    setFilters(DEFAULT_FILTERS)
+    setReloadTick((prev) => prev + 1)
+  }
+
   const startIndex = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1
   const endIndex = Math.min(meta.page * meta.limit, meta.total)
 
@@ -308,13 +323,42 @@ export function AdminUsersManager({
           </div>
         </div>
 
-        <span className="inline-flex h-9 items-center rounded-lg border border-border/80 bg-card px-3.5 text-sm font-medium text-muted-foreground tabular-nums shadow-sm">
-          Total:{" "}
-          <span className="ml-1.5 font-semibold text-foreground">
-            {meta.total}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex h-9 items-center rounded-lg border border-border/80 bg-card px-3.5 text-sm font-medium text-muted-foreground tabular-nums shadow-sm">
+            Total:{" "}
+            <span className="ml-1.5 font-semibold text-foreground">
+              {meta.total}
+            </span>
           </span>
-        </span>
+
+          {isManagerView ? (
+            <AddManagerSheet onCreated={handleManagerCreated} />
+          ) : null}
+        </div>
       </header>
+
+      {/* নতুন ম্যানেজার তৈরি হলে সফলতার বার্তা */}
+      {successMessage ? (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
+            <span>{successMessage}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setSuccessMessage(null)}
+            className="text-emerald-800 hover:bg-emerald-100 hover:text-emerald-950"
+            aria-label="Dismiss notification"
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      ) : null}
 
       {/* সার্চ ও স্ট্যাটাস ফিল্টার বার */}
       <Card className="rounded-xl border-border/80 bg-card shadow-sm">

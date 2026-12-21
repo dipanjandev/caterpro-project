@@ -4,6 +4,7 @@ import {
   getAllUsers,
   getMe,
   updateMe,
+  updateUserRole,
 } from "./user.controller.js";
 
 // /api/v1/users সংক্রান্ত সব রুট এই রাউটারে রাখা হচ্ছে
@@ -24,5 +25,9 @@ userRouter.get("/me", getMe);
 // লগইন করা ইউজারের নিজের প্রোফাইল আপডেট করার এন্ডপয়েন্ট (role ও isActive পরিবর্তন ব্লকড)
 // TODO: সিকিউরিটি ধাপে এখানে verifyAuth মিডলওয়্যার যুক্ত করতে হবে।
 userRouter.patch("/me", updateMe);
+
+// অ্যাডমিনের মাধ্যমে কোনো ইউজারের রোল (customer / manager / admin) পরিবর্তনের এন্ডপয়েন্ট
+// TODO: সিকিউরিটি ধাপে এখানে verifyAuth এবং requireRole(["admin"]) মিডলওয়্যার যুক্ত করতে হবে।
+userRouter.patch("/:id/role", updateUserRole);
 
 export { userRouter };

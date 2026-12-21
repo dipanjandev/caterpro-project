@@ -1,6 +1,6 @@
 import { type PaginationMeta } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
-import { type IUser, User } from "./user.model.js";
+import { type IUser, User, type UserRole } from "./user.model.js";
 import {
   type CreateManagerInput,
   type GetUsersQueryInput,
@@ -220,10 +220,47 @@ async function createManager(payload: CreateManagerInput): Promise<IUser> {
   return manager;
 }
 
+/**
+ * অ্যাডমিনের মাধ্যমে একজন ইউজারের রোল (customer / manager / admin) আপডেট করে।
+ * ইউজার না পাওয়া গেলে 404 AppError দেয় এবং আপডেট করা নিরাপদ প্রোফাইল ফেরত পাঠায়।
+ */
+async function updateUserRole(userId: string, role: UserRole): Promise<IUser> {
+  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে অ্যাডমিন যেন নিজের রোল নিজে পরিবর্তন করতে না পারে তা চেক করতে হবে।
+  const existingUser = await User.findById(userId)
+    .select(PUBLIC_USER_PROFILE_FIELDS)
+    .lean();
+
+  if (!existingUser) {
+    throw new AppError(404, "User not found.");
+  }
+
+  if (existingUser.role === role) {
+    return existingUser;
+  }
+
+  const updatedUser = await User.findByIdAndUpdate(
+    userId,
+    { $set: { role } },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  )
+    .select(PUBLIC_USER_PROFILE_FIELDS)
+    .lean();
+
+  if (!updatedUser) {
+    throw new AppError(404, "User not found.");
+  }
+
+  return updatedUser;
+}
+
 // ইউজার মডিউলের বিজনেস লজিক একসাথে এক্সপোর্ট করা হলো
 export const userService = {
   createManager,
   getAllUsers,
   getMyProfile,
   updateMyProfile,
+  updateUserRole,
 };

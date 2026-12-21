@@ -8,6 +8,8 @@ import {
   getMeQuerySchema,
   getUsersQuerySchema,
   updateMeSchema,
+  updateUserRoleSchema,
+  userIdParamSchema,
 } from "./user.validation.js";
 
 /**
@@ -120,6 +122,30 @@ export async function updateMe(
     res.status(200).json({
       success: true,
       message: "User profile updated successfully.",
+      data: updatedUser,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/v1/users/:id/role কন্ট্রোলার (Admin):
+ * নির্দিষ্ট ইউজারের রোল (customer / manager / admin) আপডেট করে।
+ */
+export async function updateUserRole(
+  req: Request,
+  res: Response<ApiSuccessResponse<IUser>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = userIdParamSchema.parse(req.params);
+    const { role } = updateUserRoleSchema.parse(req.body);
+    const updatedUser = await userService.updateUserRole(id, role);
+
+    res.status(200).json({
+      success: true,
+      message: `User role updated to ${role}.`,
       data: updatedUser,
     });
   } catch (error: unknown) {
