@@ -3,7 +3,11 @@ import { type ApiSuccessResponse } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
 import { type IUser } from "./user.model.js";
 import { userService } from "./user.service.js";
-import { getMeQuerySchema, updateMeSchema } from "./user.validation.js";
+import {
+  getMeQuerySchema,
+  getUsersQuerySchema,
+  updateMeSchema,
+} from "./user.validation.js";
 
 /**
  * রিকোয়েস্ট বডিতে সংরক্ষিত প্রিভিলেজ ফিল্ড (role বা isActive) পাঠানো হয়েছে কি না যাচাই করে।
@@ -13,6 +17,30 @@ function hasBlockedPrivilegeField(body: unknown): boolean {
     return false;
   }
   return "role" in body || "isActive" in body;
+}
+
+/**
+ * GET /api/v1/users কন্ট্রোলার (Admin):
+ * রোল ফিল্টার, অ্যাক্টিভ স্ট্যাটাস, সার্চ ও পেজিনেশনসহ সব ইউজারের তালিকা ফেরত দেয়।
+ */
+export async function getAllUsers(
+  req: Request,
+  res: Response<ApiSuccessResponse<IUser[]>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validatedQuery = getUsersQuerySchema.parse(req.query);
+    const result = await userService.getAllUsers(validatedQuery);
+
+    res.status(200).json({
+      success: true,
+      message: "Users retrieved successfully.",
+      data: result.users,
+      meta: result.meta,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
 }
 
 /**

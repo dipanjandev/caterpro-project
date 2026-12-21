@@ -76,5 +76,57 @@ export const updateMeSchema = z
     message: "At least one field must be provided for update.",
   });
 
+/**
+ * খালি কুয়েরি স্ট্রিং (যেমন ?role=&search=&isActive=) এলে সেটি undefined-এ রূপান্তর করে,
+ * যাতে Zod ভুল করে খালি স্ট্রিংকে অবৈধ enum বা স্ট্রিং মান হিসেবে ধরে না নেয়।
+ */
+function emptyStringToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") {
+    return undefined;
+  }
+  return value;
+}
+
+/**
+ * GET /api/v1/users (Admin) কুয়েরি প্যারামিটারের ভ্যালিডেশন স্কিমা।
+ * রোল ফিল্টার, সার্চ, অ্যাক্টিভ স্ট্যাটাস ও পেজিনেশন যাচাই করে।
+ */
+export const getUsersQuerySchema = z.object({
+  role: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(["customer", "manager", "admin"]).optional(),
+  ),
+  search: z.preprocess(
+    emptyStringToUndefined,
+    z
+      .string()
+      .trim()
+      .max(100, "Search query cannot exceed 100 characters.")
+      .optional(),
+  ),
+  isActive: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(["true", "false"]).optional(),
+  ),
+  page: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce
+      .number({ error: "page must be a valid number." })
+      .int("page must be a whole number.")
+      .min(1, "page must be at least 1.")
+      .default(1),
+  ),
+  limit: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce
+      .number({ error: "limit must be a valid number." })
+      .int("limit must be a whole number.")
+      .min(1, "limit must be at least 1.")
+      .max(50, "limit cannot exceed 50.")
+      .default(10),
+  ),
+});
+
 export type GetMeQueryInput = z.infer<typeof getMeQuerySchema>;
+export type GetUsersQueryInput = z.infer<typeof getUsersQuerySchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
