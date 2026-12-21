@@ -1,16 +1,14 @@
 import type { Metadata } from "next"
 
+import { PaymentsTableManager } from "@/components/dashboard/PaymentsTableManager"
+
 export const metadata: Metadata = {
   title: "Payments — Manager Dashboard — CaterPro",
 }
 
 /**
- * ম্যানেজার ড্যাশবোর্ডের Payments প্লেসহোল্ডার পেজ।
+ * ম্যানেজার ড্যাশবোর্ডের Payments পেজ (`/dashboard/manager/payments`)।
  */
 export default function ManagerPaymentsPage() {
-  return (
-    <h1 className="font-heading text-2xl font-semibold text-foreground">
-      Payments
-    </h1>
-  )
+  return <PaymentsTableManager role="manager" />
 }

@@ -67,13 +67,13 @@
 
 ## Milestone 4: Payments, Reviews & Analytics (Aggregations)
 ### Payments (`/api/v1/payments` — Stripe, Pay After Service Completion)
-- [ ] Create `Payment` Mongoose model *(gateway locked to Stripe)*
-- [ ] `POST /api/v1/payments/initiate` (Create Stripe Checkout Session; block if `bookingStatus !== "Completed"` or already `Paid`)
-- [ ] `POST /api/v1/payments/verify` (Server-side Stripe verification, atomic `Paid` update, block duplicates)
-- [ ] `GET /api/v1/payments/my` (Customer payment history)
-- [ ] `GET /api/v1/payments/manager` (Manager received/pending overview)
-- [ ] `GET /api/v1/payments` (Admin all transactions)
-- [ ] `GET /api/v1/payments/:id` (Payer / recipient / Admin single transaction details)
+- [x] Create `Payment` Mongoose model *(gateway locked to Stripe)*
+- [x] `POST /api/v1/payments/initiate` (Create Stripe Checkout Session; block if `bookingStatus !== "Completed"` or already `Paid` — *auth/RBAC & ownership check pending security pass*)
+- [x] `POST /api/v1/payments/verify` (Server-side Stripe verification, atomic `Paid` update, block duplicates — *auth/RBAC & session/transactionId match pending security pass*)
+- [x] `GET /api/v1/payments/my` (Customer payment history — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/payments/manager` (Manager received/pending overview — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/payments` (Admin all transactions — *auth/RBAC pending security pass*)
+- [x] `GET /api/v1/payments/:id` (Payer / recipient / Admin single transaction details — *auth/RBAC & ownership check pending security pass*)
 
 ### Reviews & Testimonials (`/api/v1/reviews`)
 - [ ] Create `Review` Mongoose model
@@ -108,7 +108,7 @@
 - [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
 - [x] My bookings list (`/dashboard/customer/bookings`) *(list, search, filter, pagination & cancel Pending done; auth/RBAC pending security pass)*
 - [x] Booking progress tracker (`/dashboard/customer/progress`) *(dedicated 5-step progress route; `Browse Packages` removed in favor of public `/packages`)*
-- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details & cancel done; Stripe payment & review pending)*
+- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details, cancel & Stripe payment flow done; review pending)*
 - [x] Profile page (`/dashboard/customer/profile`) *(view/edit done; `verifyAuth` pending security pass)*
 
 ### Manager Dashboard (`/dashboard/manager`)
@@ -116,7 +116,7 @@
 - [x] Packages & embedded menu management (`/dashboard/manager/packages`) *(list, create, edit, availability toggle & soft-archive done; auth/RBAC pending security pass)*
 - [x] Booking requests accept/reject (`/dashboard/manager/bookings`) *(pending requests, accept/reject & inactive lock done; auth/RBAC pending security pass)*
 - [x] Event progress transitions (`/dashboard/manager/events`) *(Confirmed -> Preparation -> In Progress -> Completed & inactive lock done; auth/RBAC pending security pass)*
-- [ ] Payments overview (`/dashboard/manager/payments`) *(placeholder route ready)*
+- [x] Payments overview (`/dashboard/manager/payments`) *(table, status filter, pagination & read-only detail sheet done; auth/RBAC pending security pass)*
 - [x] Business profile page (`/dashboard/manager/profile`) *(personal/business edit & inactive-manager lock done; `verifyAuth` pending security pass)*
 
 ### Admin Dashboard (`/dashboard/admin`)
@@ -126,7 +126,7 @@
 - [x] Packages moderation & featured toggle (`/dashboard/admin/packages`) *(list, filters, pagination, featured/availability toggle & soft-archive done; auth/RBAC pending security pass)*
 - [x] Categories CRUD (`/dashboard/admin/categories`) *(list, search, filter, create, edit, image upload, toggle & safe delete done; auth/RBAC pending security pass)*
 - [x] Bookings monitoring & moderation (`/dashboard/admin/bookings`) *(list, search, filters, flag/note & cancel/reject done; auth/RBAC pending security pass)*
-- [ ] Transactions monitoring (`/dashboard/admin/transactions`) *(placeholder route ready)*
+- [x] Transactions monitoring (`/dashboard/admin/transactions`) *(table, status filter, pagination & read-only detail sheet done; auth/RBAC pending security pass)*
 
 ### Polish & Final Submission Check
 - [ ] Add responsive sidebar/header, loading skeletons, empty states, confirmation dialogs (`AlertDialog`), and toasts across all dashboards
