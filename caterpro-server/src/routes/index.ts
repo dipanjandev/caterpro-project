@@ -5,6 +5,7 @@ import { categoryRouter } from "../modules/category/category.route.js";
 import { packageRouter } from "../modules/package/package.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
 import { userRouter } from "../modules/user/user.route.js";
+import { paymentRouter } from "../modules/payment/payment.route.js";
 
 // সব /api/v1 মডিউল রাউট এক জায়গায় যুক্ত করার জন্য সেন্ট্রাল রাউটার
 const router: Router = Router();
@@ -23,6 +24,9 @@ router.use("/packages", packageRouter);
 
 // (/api/v1/bookings) ক্যাটারিং বুকিং মডিউলের সব রাউট
 router.use("/bookings", bookingRouter);
+
+// (/api/v1/payments) Stripe পেমেন্ট মডিউলের সব রাউট
+router.use("/payments", paymentRouter);
 
 // আপলোড এর রাউট
 router.use("/upload", uploadRouter);

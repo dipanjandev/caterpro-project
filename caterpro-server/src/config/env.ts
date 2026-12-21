@@ -32,6 +32,15 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.string().trim().url().default("http://localhost:5000"),
 
   IMGBB_API_KEY: z.string().trim().min(1).optional(),
+
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((v) => v.startsWith("sk_"), {
+      message: "STRIPE_SECRET_KEY must start with sk_",
+    })
+    .optional(),
 });
 
 /**
