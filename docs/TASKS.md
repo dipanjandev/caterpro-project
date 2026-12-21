@@ -54,22 +54,22 @@
 - [x] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise — *soft-archive done; auth/RBAC & `Booking.exists` check pending Booking/security pass*)
 
 ## Milestone 3: Booking Workflow & Server-Side Calculations
-- [ ] Create `Booking` Mongoose model with `packageSnapshot`
-- [ ] `POST /api/v1/bookings` (Customer create booking with Zod validation & server-side `totalAmount`)
-- [ ] `GET /api/v1/bookings/my` (Customer own bookings)
-- [ ] `GET /api/v1/bookings/manager` (Manager assigned bookings)
-- [ ] `GET /api/v1/bookings` (Admin monitor/filter all bookings)
-- [ ] `GET /api/v1/bookings/:id` (Owner Customer / assigned Manager / Admin details)
-- [ ] `PATCH /api/v1/bookings/:id/cancel` (Customer cancel `Pending` booking only)
-- [ ] `PATCH /api/v1/bookings/:id/decision` (Manager accept `Confirmed` or reject `Rejected`)
-- [ ] `PATCH /api/v1/bookings/:id/status` (Manager forward transitions: `Confirmed -> Preparation -> In Progress -> Completed`)
-- [ ] `PATCH /api/v1/bookings/:id/moderate` (Admin flag or cancel reported/fraudulent booking)
+- [x] Create `Booking` Mongoose model with `packageSnapshot`
+- [x] `POST /api/v1/bookings` (Customer create booking with Zod validation & server-side `totalAmount` — *also allows active managers to book other managers' packages; auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/bookings/my` (Customer own bookings — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/bookings/manager` (Manager assigned bookings — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/bookings` (Admin monitor/filter all bookings — *auth/RBAC pending security pass*)
+- [x] `GET /api/v1/bookings/:id` (Owner Customer / assigned Manager / Admin details — *auth/RBAC & ownership check pending security pass*)
+- [x] `PATCH /api/v1/bookings/:id/cancel` (Customer cancel `Pending` booking only — *atomic check done; auth/RBAC & ownership check pending security pass*)
+- [x] `PATCH /api/v1/bookings/:id/decision` (Manager accept `Confirmed` or reject `Rejected` — *inactive guard done; auth/RBAC & ownership check pending security pass*)
+- [x] `PATCH /api/v1/bookings/:id/status` (Manager forward transitions: `Confirmed -> Preparation -> In Progress -> Completed` — *inactive guard done; auth/RBAC & ownership check pending security pass*)
+- [x] `PATCH /api/v1/bookings/:id/moderate` (Admin flag or cancel reported/fraudulent booking — *auth/RBAC pending security pass*)
 
 ## Milestone 4: Payments, Reviews & Analytics (Aggregations)
-### Payments (`/api/v1/payments` — Pay After Service Completion)
-- [ ] Create `Payment` Mongoose model
-- [ ] `POST /api/v1/payments/initiate` (Block if `bookingStatus !== "Completed"` or already `Paid`)
-- [ ] `POST /api/v1/payments/verify` (Server-side gateway verification, atomic `Paid` update, block duplicates)
+### Payments (`/api/v1/payments` — Stripe, Pay After Service Completion)
+- [ ] Create `Payment` Mongoose model *(gateway locked to Stripe)*
+- [ ] `POST /api/v1/payments/initiate` (Create Stripe Checkout Session; block if `bookingStatus !== "Completed"` or already `Paid`)
+- [ ] `POST /api/v1/payments/verify` (Server-side Stripe verification, atomic `Paid` update, block duplicates)
 - [ ] `GET /api/v1/payments/my` (Customer payment history)
 - [ ] `GET /api/v1/payments/manager` (Manager received/pending overview)
 - [ ] `GET /api/v1/payments` (Admin all transactions)
@@ -101,21 +101,21 @@
 ### Public Pages
 - [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero section done; remaining sections pending)*
 - [x] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
-- [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(manager info, booking form & reviews pending upcoming modules)*
+- [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(booking form done; manager info & reviews pending upcoming modules)*
 - [ ] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
 - [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
-- [ ] Browse packages (`/dashboard/customer/packages`) *(placeholder route ready)*
-- [ ] My bookings list (`/dashboard/customer/bookings`) *(placeholder route ready)*
-- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`)
+- [x] My bookings list (`/dashboard/customer/bookings`) *(list, search, filter, pagination & cancel Pending done; auth/RBAC pending security pass)*
+- [x] Booking progress tracker (`/dashboard/customer/progress`) *(dedicated 5-step progress route; `Browse Packages` removed in favor of public `/packages`)*
+- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details & cancel done; Stripe payment & review pending)*
 - [x] Profile page (`/dashboard/customer/profile`) *(view/edit done; `verifyAuth` pending security pass)*
 
 ### Manager Dashboard (`/dashboard/manager`)
 - [ ] Dashboard overview with charts (`/dashboard/manager`) *(placeholder route ready)*
 - [x] Packages & embedded menu management (`/dashboard/manager/packages`) *(list, create, edit, availability toggle & soft-archive done; auth/RBAC pending security pass)*
-- [ ] Booking requests accept/reject (`/dashboard/manager/bookings`) *(placeholder route ready)*
-- [ ] Event progress transitions (`/dashboard/manager/events`) *(placeholder route ready)*
+- [x] Booking requests accept/reject (`/dashboard/manager/bookings`) *(pending requests, accept/reject & inactive lock done; auth/RBAC pending security pass)*
+- [x] Event progress transitions (`/dashboard/manager/events`) *(Confirmed -> Preparation -> In Progress -> Completed & inactive lock done; auth/RBAC pending security pass)*
 - [ ] Payments overview (`/dashboard/manager/payments`) *(placeholder route ready)*
 - [x] Business profile page (`/dashboard/manager/profile`) *(personal/business edit & inactive-manager lock done; `verifyAuth` pending security pass)*
 
@@ -125,7 +125,7 @@
 - [x] Customers management (`/dashboard/admin/customers`) *(list, search & activate/deactivate done; auth/RBAC pending security pass)*
 - [x] Packages moderation & featured toggle (`/dashboard/admin/packages`) *(list, filters, pagination, featured/availability toggle & soft-archive done; auth/RBAC pending security pass)*
 - [x] Categories CRUD (`/dashboard/admin/categories`) *(list, search, filter, create, edit, image upload, toggle & safe delete done; auth/RBAC pending security pass)*
-- [ ] Bookings monitoring & moderation (`/dashboard/admin/bookings`) *(placeholder route ready)*
+- [x] Bookings monitoring & moderation (`/dashboard/admin/bookings`) *(list, search, filters, flag/note & cancel/reject done; auth/RBAC pending security pass)*
 - [ ] Transactions monitoring (`/dashboard/admin/transactions`) *(placeholder route ready)*
 
 ### Polish & Final Submission Check

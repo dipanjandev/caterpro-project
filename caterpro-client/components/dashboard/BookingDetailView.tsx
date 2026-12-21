@@ -498,17 +498,19 @@ export function BookingDetailView({ bookingId }: { bookingId: string }) {
                 </div>
               ) : isPayable ? (
                 <div className="space-y-2">
-                  <Button
-                    type="button"
-                    disabled
-                    className="h-9 w-full rounded-lg text-sm opacity-80"
+                  <Link
+                    href={`/dashboard/customer/bookings/${booking._id}/pay`}
+                    className={cn(
+                      buttonVariants({ variant: "default" }),
+                      "h-9 w-full rounded-lg text-sm font-medium hover:bg-primary-hover"
+                    )}
                   >
                     <CreditCard className="size-4" aria-hidden="true" />
-                    Online Payment Coming Soon
-                  </Button>
+                    Proceed to Payment
+                  </Link>
                   <p className="text-center text-xs text-muted-foreground">
-                    Your event is completed. SSLCommerz payment will be enabled
-                    in Milestone 4.
+                    Your event is completed. Review your order and confirm to
+                    continue to Stripe checkout.
                   </p>
                 </div>
               ) : (

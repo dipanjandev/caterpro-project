@@ -5,7 +5,7 @@
 - **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, Framer Motion.
 - **Backend:** Express.js, TypeScript, MongoDB with Mongoose (modular per-feature structure: `*.route.ts`, `*.controller.ts`, `*.service.ts`), Zod for validation.
 - **Auth:** BetterAuth with MongoDB adapter and JWT plugin (verified on Express via JWKS using `jose`; roles: `customer`, `manager`, `admin`).
-- **Payments:** SSLCommerz (or Stripe) — strictly Pay After Service Completion.
+- **Payments:** Stripe — strictly Pay After Service Completion (fixed full amount, verified server-side).
 - **AI:** `@google/genai` (Gemini API) for the "CaterPro Assistant" chatbot (keys strictly on the backend; implemented in the final phase).
 
 ## 2. Core Business Rules (Strictly Enforce)

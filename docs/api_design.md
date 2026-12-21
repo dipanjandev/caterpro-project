@@ -42,7 +42,7 @@
 | `404 Not Found` | Resource Missing | Requested user, category, package, booking, payment, or unknown API route does not exist |
 | `409 Conflict` | Duplicate / State Conflict | Duplicate category name/email, duplicate review for the same booking, duplicate payment attempt when already `Paid` |
 | `500 Internal Server Error` | Unexpected Server Failure | Unhandled runtime/database errors (stack trace hidden in production) |
-| `502 Bad Gateway` | External Service Failure | Payment gateway (SSLCommerz/Stripe), Cloudinary/ImgBB, or Gemini API upstream error |
+| `502 Bad Gateway` | External Service Failure | Payment gateway (Stripe), Cloudinary/ImgBB, or Gemini API upstream error |
 
 ---
 
@@ -157,19 +157,19 @@
 
 ---
 
-### F. Payments — Pay After Service Completion (`/api/v1/payments`)
+### F. Payments — Stripe, Pay After Service Completion (`/api/v1/payments`)
 | Method & Endpoint | Allowed Roles | Ownership / Guard Rules | Purpose |
 | :--- | :--- | :--- | :--- |
-| `POST /api/v1/payments/initiate` | `customer` | Owner customer; `bookingStatus === "Completed"` & `paymentStatus !== "Paid"` | Initiate single full-amount payment session |
-| `POST /api/v1/payments/verify` | Gateway / `customer` | Verified strictly via server-side gateway check | Confirm payment, prevent duplicates (`409`), set `Paid` |
+| `POST /api/v1/payments/initiate` | `customer` | Owner customer; `bookingStatus === "Completed"` & `paymentStatus !== "Paid"` | Create Stripe Checkout Session for full single-transaction payment |
+| `POST /api/v1/payments/verify` | Gateway / `customer` | Verified strictly via server-side Stripe session check | Confirm payment, prevent duplicates (`409`), set `Paid` |
 | `GET /api/v1/payments/my` | `customer` | `payment.customerId === req.user.id` | Customer payment & transaction history |
 | `GET /api/v1/payments/manager` | `manager` | `payment.managerId === req.user.id` | Manager received/pending payments overview |
 | `GET /api/v1/payments` | `admin` | Admin only | Monitor all platform transactions |
 | `GET /api/v1/payments/:id` | `customer`, `manager`, `admin` | Must be payer customer, recipient manager, or `admin` | Single transaction details |
 
 **Request Payloads:**
-- `POST /api/v1/payments/initiate`: `{ bookingId }` -> returns `{ paymentUrl, transactionId }` (amount read from `booking.totalAmount` on server).
-- `POST /api/v1/payments/verify`: `{ transactionId, ...gatewayParams }` -> verifies with gateway API and atomically updates payment & booking to `Paid`.
+- `POST /api/v1/payments/initiate`: `{ bookingId }` -> returns `{ paymentUrl, sessionId, transactionId }` (amount read strictly from `booking.totalAmount` on server).
+- `POST /api/v1/payments/verify`: `{ sessionId, transactionId }` -> retrieves & verifies payment status directly from Stripe API, then atomically updates payment & booking to `Paid`.
 
 ---
 

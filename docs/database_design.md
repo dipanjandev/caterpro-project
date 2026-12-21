@@ -104,7 +104,7 @@
 | `managerId` | `ObjectId` | Yes | Ref: `users`, Indexed | Recipient Catering Manager |
 | `transactionId` | `String` | Yes | Unique | Gateway/server unique transaction reference |
 | `amount` | `Number` | Yes | Min: `1` | Full `booking.totalAmount` in a single transaction |
-| `method` | `String` | Yes | Trimmed | Payment gateway / channel (e.g., `"sslcommerz"`, `"stripe"`) |
+| `method` | `String` | Yes | `"stripe"` | Payment gateway (fixed to `"stripe"`) |
 | `status` | `String` (Enum) | Yes | `"Pending"` | `"Pending" \| "Paid" \| "Failed" \| "Refunded"` (only server verification sets `"Paid"`) |
 | `gatewayResponse` | `Mixed` (`Record<string, unknown>`) | No | `undefined` | Verified gateway payload snapshot |
 | `paidAt` | `Date` | No | `undefined` | Timestamp set when server verifies payment |
