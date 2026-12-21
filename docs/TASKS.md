@@ -29,23 +29,23 @@
 
 ## Milestone 2: Core Backend CRUD & Public Filtering
 ### Users & Profile APIs (`/api/v1/users`)
-- [ ] `GET /api/v1/users/me` and `PATCH /api/v1/users/me` (block `role` & `isActive` changes)
-- [ ] `GET /api/v1/users` (Admin list/search/paginate users)
-- [ ] `POST /api/v1/users/managers` (Admin authorize/create manager account)
-- [ ] `PATCH /api/v1/users/:id/role` (Admin update user role)
-- [ ] `PATCH /api/v1/users/:id/status` (Admin activate/deactivate user)
+- [x] `GET /api/v1/users/me` and `PATCH /api/v1/users/me` (block `role` & `isActive` changes — *also blocks inactive manager business edits; `verifyAuth` & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/users` (Admin list/search/paginate users — *auth/RBAC pending security pass*)
+- [x] `POST /api/v1/users/managers` (Admin authorize/create manager account — *auth/RBAC pending security pass*)
+- [x] `PATCH /api/v1/users/:id/role` (Admin update user role — *auth/RBAC & self-demotion guard pending security pass*)
+- [x] `PATCH /api/v1/users/:id/status` (Admin activate/deactivate user — *auth/RBAC & self-deactivation guard pending security pass*)
 
 ### Categories APIs (`/api/v1/categories`)
 - [x] Create `Category` Mongoose model and seed 20 categories in MongoDB Atlas (`caterpro-db.categories`)
 - [x] `GET /api/v1/categories` (Public active categories list)
-- [ ] Extend `GET /api/v1/categories` so `admin` can view inactive categories too
-- [ ] `POST /api/v1/categories` (Admin create category with Zod validation)
-- [ ] `PATCH /api/v1/categories/:id` (Admin update/toggle `isActive`)
-- [ ] `DELETE /api/v1/categories/:id` (Admin delete/deactivate category)
+- [x] Extend `GET /api/v1/categories` so `admin` can view inactive categories too *(`includeInactive=true` done; admin-only auth/RBAC guard pending security pass)*
+- [x] `POST /api/v1/categories` (Admin create category with Zod validation — *auth/RBAC pending security pass*)
+- [x] `PATCH /api/v1/categories/:id` (Admin update/toggle `isActive` — *auth/RBAC pending security pass*)
+- [x] `DELETE /api/v1/categories/:id` (Admin delete/deactivate category — *safe deactivate when linked to packages done; auth/RBAC pending security pass*)
 
 ### Catering Packages & Embedded Menus (`/api/v1/packages`)
 - [x] Create `Package` Mongoose model with embedded `menuItems[]`
-- [x] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination — *inactive manager exclusion pending security pass*)
+- [x] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination — *active-manager filtering done*)
 - [x] `GET /api/v1/packages/:id` (Public package details with embedded menu — *manager info & reviews pending Users/Reviews modules*)
 - [x] `GET /api/v1/packages/manage/my` (Manager own packages list — *auth/RBAC & `req.user.id` pending security pass*)
 - [x] `GET /api/v1/packages/manage/all` (Admin all packages moderation list — *auth/RBAC pending security pass*)
@@ -109,7 +109,7 @@
 - [ ] Browse packages (`/dashboard/customer/packages`) *(placeholder route ready)*
 - [ ] My bookings list (`/dashboard/customer/bookings`) *(placeholder route ready)*
 - [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`)
-- [ ] Profile page (`/dashboard/customer/profile`) *(placeholder route ready)*
+- [x] Profile page (`/dashboard/customer/profile`) *(view/edit done; `verifyAuth` pending security pass)*
 
 ### Manager Dashboard (`/dashboard/manager`)
 - [ ] Dashboard overview with charts (`/dashboard/manager`) *(placeholder route ready)*
@@ -117,14 +117,14 @@
 - [ ] Booking requests accept/reject (`/dashboard/manager/bookings`) *(placeholder route ready)*
 - [ ] Event progress transitions (`/dashboard/manager/events`) *(placeholder route ready)*
 - [ ] Payments overview (`/dashboard/manager/payments`) *(placeholder route ready)*
-- [ ] Business profile page (`/dashboard/manager/profile`) *(placeholder route ready)*
+- [x] Business profile page (`/dashboard/manager/profile`) *(personal/business edit & inactive-manager lock done; `verifyAuth` pending security pass)*
 
 ### Admin Dashboard (`/dashboard/admin`)
 - [ ] Dashboard overview with charts (`/dashboard/admin`) *(placeholder route ready)*
-- [ ] Managers management (`/dashboard/admin/managers`) *(placeholder route ready)*
-- [ ] Customers management (`/dashboard/admin/customers`) *(placeholder route ready)*
+- [x] Managers management (`/dashboard/admin/managers`) *(list, search, promote customer to manager & activate/deactivate done; auth/RBAC pending security pass)*
+- [x] Customers management (`/dashboard/admin/customers`) *(list, search & activate/deactivate done; auth/RBAC pending security pass)*
 - [x] Packages moderation & featured toggle (`/dashboard/admin/packages`) *(list, filters, pagination, featured/availability toggle & soft-archive done; auth/RBAC pending security pass)*
-- [ ] Categories CRUD (`/dashboard/admin/categories`) *(placeholder route ready)*
+- [x] Categories CRUD (`/dashboard/admin/categories`) *(list, search, filter, create, edit, image upload, toggle & safe delete done; auth/RBAC pending security pass)*
 - [ ] Bookings monitoring & moderation (`/dashboard/admin/bookings`) *(placeholder route ready)*
 - [ ] Transactions monitoring (`/dashboard/admin/transactions`) *(placeholder route ready)*
 
