@@ -1,6 +1,7 @@
 import { type SortOrder, Types } from "mongoose";
 import { type PaginationMeta } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
+import { Booking } from "../booking/booking.model.js";
 import { Category } from "../category/category.model.js";
 import { User } from "../user/user.model.js";
 import { type IPackage, Package } from "./package.model.js";
@@ -372,9 +373,9 @@ async function updatePackage(
 }
 
 /**
- * প্যাকেজ নিরাপদভাবে আর্কাইভ বা ডিলিট করে।
- * Booking মডেল তৈরি হওয়ার আগ পর্যন্ত ঐতিহাসিক রেকর্ড সুরক্ষার স্বার্থে soft-archive
- * (isArchived: true এবং isAvailable: false) ব্যবহার করা হচ্ছে।
+ * প্যাকেজ নিরাপদভাবে ডিলিট বা আর্কাইভ করে।
+ * এই প্যাকেজের বিপরীতে কোনো বুকিং না থাকলে সম্পূর্ণ ডিলিট (hard delete) করা হয়;
+ * আর কোনো বুকিং থাকলে ঐতিহাসিক রেকর্ড সুরক্ষার জন্য soft-archive (isArchived: true ও isAvailable: false) করা হয়।
  */
 async function deletePackage(id: string): Promise<DeletePackageResult> {
   const packageDoc = await Package.findById(id);
@@ -384,8 +385,21 @@ async function deletePackage(id: string): Promise<DeletePackageResult> {
   }
 
   // TODO: সিকিউরিটি ধাপে owner manager বা admin ছাড়া অন্য কেউ ডিলিট/আর্কাইভ করতে পারবে না।
-  // TODO: Booking মডেল তৈরি হলে Booking.exists({ packageId: packageDoc._id }) চেক করতে হবে;
-  //       কোনো বুকিং না থাকলে hard delete, আর বুকিং থাকলে নিচের মতো soft-archive করতে হবে।
+  const hasExistingBookings = await Booking.exists({
+    packageId: packageDoc._id,
+  });
+
+  if (!hasExistingBookings) {
+    const deletedSnapshot = packageDoc.toObject();
+    await packageDoc.deleteOne();
+
+    return {
+      package: deletedSnapshot,
+      mode: "deleted",
+      alreadyArchived: false,
+    };
+  }
+
   if (packageDoc.isArchived) {
     return {
       package: packageDoc.toObject(),

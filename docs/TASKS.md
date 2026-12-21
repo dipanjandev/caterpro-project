@@ -51,7 +51,7 @@
 - [x] `GET /api/v1/packages/manage/all` (Admin all packages moderation list — *auth/RBAC pending security pass*)
 - [x] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems` — *auth/RBAC & `isActive` guard pending security pass*)
 - [x] `PATCH /api/v1/packages/:id` (Owner Manager / Admin update; `isFeatured` Admin-only — *auth/RBAC, ownership & admin-only `isFeatured` guard pending security pass*)
-- [x] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise — *soft-archive done; auth/RBAC & `Booking.exists` check pending Booking/security pass*)
+- [x] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise — *`Booking.exists` check done; auth/RBAC pending security pass*)
 
 ## Milestone 3: Booking Workflow & Server-Side Calculations
 - [x] Create `Booking` Mongoose model with `packageSnapshot`

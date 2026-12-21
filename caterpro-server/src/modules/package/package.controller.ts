@@ -163,7 +163,7 @@ export async function updatePackage(
 
 /**
  * DELETE /api/v1/packages/:id কন্ট্রোলার:
- * প্যাকেজ নিরাপদভাবে আর্কাইভ করে (ভবিষ্যতে বুকিং না থাকলে hard delete সাপোর্ট যুক্ত হবে)।
+ * কোনো বুকিং না থাকলে প্যাকেজ স্থায়ীভাবে ডিলিট করে, আর বুকিং থাকলে নিরাপদভাবে আর্কাইভ করে।
  */
 export async function deletePackage(
   req: Request,
