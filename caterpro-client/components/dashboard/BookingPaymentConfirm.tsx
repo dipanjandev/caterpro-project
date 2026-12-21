@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  Info,
+  Loader2,
   Lock,
   MapPin,
   ShieldCheck,
@@ -33,6 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import type { ApiResponse } from "@/types/api.types"
 import type { Booking } from "@/types/booking.types"
+import type { InitiatePaymentData } from "@/types/payment.types"
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
@@ -57,8 +58,8 @@ interface BookingPaymentConfirmProps {
 
 /**
  * সম্পন্ন হওয়া বুকিংয়ের জন্য পেমেন্ট কনফার্মেশন পেজ (`/dashboard/customer/bookings/[id]/pay`)।
- * এখানে কাস্টমার চূড়ান্ত অর্ডার ও ফিক্সড সম্পূর্ণ টাকার পরিমাণ দেখে নিশ্চিত করবেন।
- * পরের ধাপে Stripe ব্যাকএন্ড যুক্ত হলে বাটন ক্লিকে সরাসরি Stripe Checkout-এ রিডাইরেক্ট করা হবে।
+ * এখানে কাস্টমার চূড়ান্ত অর্ডার ও ফিক্সড সম্পূর্ণ টাকার পরিমাণ দেখে নিশ্চিত করেন।
+ * কনফার্ম করলে ব্যাকএন্ডের `/api/v1/payments/initiate` কল করে Stripe Checkout-এ পাঠানো হয়।
  */
 export function BookingPaymentConfirm({
   bookingId,
@@ -69,8 +70,8 @@ export function BookingPaymentConfirm({
   const [reloadTick, setReloadTick] = useState<number>(0)
 
   const [isConfirmed, setIsConfirmed] = useState<boolean>(false)
-  const [showStripePendingNote, setShowStripePendingNote] =
-    useState<boolean>(false)
+  const [isInitiating, setIsInitiating] = useState<boolean>(false)
+  const [initiateError, setInitiateError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -117,14 +118,57 @@ export function BookingPaymentConfirm({
   }, [bookingId, reloadTick])
 
   /**
-   * Stripe চেকআউট সংযোগের আগে কনফার্মেশন বাটনে ক্লিক করলে স্পষ্ট তথ্যমূলক বার্তা দেখায়;
-   * এখানে কোনো ভুয়া পেমেন্ট বা স্ট্যাটাস পরিবর্তন করা হয় না।
+   * ব্যাকএন্ডে শুধু bookingId পাঠিয়ে Stripe Checkout Session তৈরি করে।
+   * সার্ভার থেকে নিরাপদ paymentUrl পাওয়া গেলে সরাসরি Stripe চেকআউট পেজে রিডাইরেক্ট করে।
    */
-  function handleProceedToStripe(): void {
-    if (!isConfirmed) {
+  async function handleProceedToStripe(): Promise<void> {
+    if (!isConfirmed || isInitiating) {
       return
     }
-    setShowStripePendingNote(true)
+
+    setIsInitiating(true)
+    setInitiateError(null)
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/payments/initiate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        // নিরাপত্তা নীতি: ফ্রন্টএন্ড থেকে কখনোই price বা totalAmount পাঠানো হয় না
+        body: JSON.stringify({ bookingId }),
+      })
+
+      const payload = await safeParseJson<InitiatePaymentData>(response)
+
+      if (!response.ok || !payload?.success || !payload.data?.paymentUrl) {
+        setInitiateError(
+          payload?.message ||
+            "Could not start Stripe Checkout. Please try again."
+        )
+        setIsInitiating(false)
+        return
+      }
+
+      const redirectUrl = payload.data.paymentUrl
+      if (
+        !redirectUrl.startsWith("https://") &&
+        !redirectUrl.startsWith("http://")
+      ) {
+        setInitiateError("Received an invalid payment URL from the server.")
+        setIsInitiating(false)
+        return
+      }
+
+      // রিডাইরেক্ট চলাকালীন বাটন লোডিং অবস্থায় রেখে ডাবল সাবমিট আটকানো হচ্ছে
+      window.location.href = redirectUrl
+    } catch {
+      setInitiateError(
+        "Could not connect to the payment server. Please check your connection and try again."
+      )
+      setIsInitiating(false)
+    }
   }
 
   if (isLoading) {
@@ -517,13 +561,14 @@ export function BookingPaymentConfirm({
                   id="confirm-payment-checkbox"
                   type="checkbox"
                   checked={isConfirmed}
+                  disabled={isInitiating}
                   onChange={(event) => {
                     setIsConfirmed(event.target.checked)
                     if (!event.target.checked) {
-                      setShowStripePendingNote(false)
+                      setInitiateError(null)
                     }
                   }}
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-primary"
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-primary disabled:cursor-not-allowed"
                 />
                 <span>
                   I confirm that the catering service has been{" "}
@@ -536,25 +581,19 @@ export function BookingPaymentConfirm({
                 </span>
               </label>
 
-              {/* Stripe ব্যাকএন্ড যুক্ত না হওয়া পর্যন্ত নিরাপদ তথ্যমূলক নোটিশ */}
-              {showStripePendingNote && (
+              {/* পেমেন্ট শুরু করতে সমস্যা হলে স্পষ্ট এরর বার্তা দেখানো হয় */}
+              {initiateError && (
                 <div
-                  role="status"
-                  className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900"
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900"
                 >
-                  <Info
-                    className="mt-0.5 size-4 shrink-0 text-gold"
+                  <AlertCircle
+                    className="mt-0.5 size-4 shrink-0 text-rose-600"
                     aria-hidden="true"
                   />
                   <div className="space-y-0.5">
-                    <p className="font-semibold">
-                      Ready for Stripe Checkout integration
-                    </p>
-                    <p>
-                      The redirect to Stripe Checkout will be connected in the
-                      backend payment step. No charge was made and your payment
-                      status remains unchanged.
-                    </p>
+                    <p className="font-semibold">Unable to start checkout</p>
+                    <p>{initiateError}</p>
                   </div>
                 </div>
               )}
@@ -562,12 +601,24 @@ export function BookingPaymentConfirm({
               <div className="space-y-2.5">
                 <Button
                   type="button"
-                  disabled={!isConfirmed}
+                  disabled={!isConfirmed || isInitiating}
                   onClick={handleProceedToStripe}
                   className="h-10 w-full rounded-lg text-sm font-medium hover:bg-primary-hover disabled:opacity-55"
                 >
-                  <CreditCard className="size-4" aria-hidden="true" />
-                  Confirm &amp; Pay {formatBdtAmount(booking.totalAmount)}
+                  {isInitiating ? (
+                    <>
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Redirecting to Stripe...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="size-4" aria-hidden="true" />
+                      Confirm &amp; Pay {formatBdtAmount(booking.totalAmount)}
+                    </>
+                  )}
                 </Button>
                 <Link
                   href={bookingDetailHref}
