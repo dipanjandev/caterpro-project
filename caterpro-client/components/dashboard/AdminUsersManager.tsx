@@ -9,13 +9,16 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Mail,
   MapPin,
   Phone,
   RefreshCw,
   Search,
+  ShieldAlert,
   UserCheck,
   Users,
+  UserX,
   X,
 } from "lucide-react"
 
@@ -218,7 +221,12 @@ export function AdminUsersManager({
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [listError, setListError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error"
+    text: string
+  } | null>(null)
+  const [statusTarget, setStatusTarget] = useState<UserProfile | null>(null)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false)
 
   const isManagerView = role === "manager"
   const entityLabel = isManagerView ? "manager" : "customer"
@@ -292,12 +300,78 @@ export function AdminUsersManager({
 
   // নতুন ম্যানেজার তৈরি হলে সাফল্যের বার্তা দেখায় এবং প্রথম পেজ থেকে তালিকা রিফ্রেশ করে
   function handleManagerCreated(manager: UserProfile, message: string) {
-    setSuccessMessage(`${message} (${manager.name} — ${manager.email})`)
+    setFeedback({
+      type: "success",
+      text: `${message} (${manager.name} — ${manager.email})`,
+    })
     setSearchInput("")
     setIsLoading(true)
     setListError(null)
     setFilters(DEFAULT_FILTERS)
     setReloadTick((prev) => prev + 1)
+  }
+
+  // কনফার্মেশন মডাল নিশ্চিত হলে ইউজারের অ্যাক্টিভ/ইনঅ্যাক্টিভ স্ট্যাটাস আপডেট করে (PATCH /:id/status)
+  async function handleConfirmStatusChange() {
+    if (!statusTarget || isUpdatingStatus) {
+      return
+    }
+
+    const nextIsActive = !statusTarget.isActive
+    setIsUpdatingStatus(true)
+    setFeedback(null)
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/v1/users/${statusTarget._id}/status`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ isActive: nextIsActive }),
+        }
+      )
+
+      const payload = await safeParseJson<UserProfile>(response)
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(
+          payload?.message ?? "Failed to update account status."
+        )
+      }
+
+      const updatedUser = payload.data
+      const actionText = updatedUser.isActive ? "activated" : "deactivated"
+      setStatusTarget(null)
+      setFeedback({
+        type: "success",
+        text: `${updatedUser.name} has been ${actionText}.${
+          isManagerView && !updatedUser.isActive
+            ? " Their packages are now hidden from customers."
+            : ""
+        }`,
+      })
+
+      // স্ট্যাটাস ফিল্টার চালু থাকলে ও পেজের শেষ আইটেম সরে গেলে আগের পেজে ফিরে যায়
+      const shouldStepBack =
+        filters.status !== "all" && users.length === 1 && filters.page > 1
+
+      setIsLoading(true)
+      setListError(null)
+      if (shouldStepBack) {
+        setFilters((prev) => ({ ...prev, page: prev.page - 1 }))
+      } else {
+        setReloadTick((prev) => prev + 1)
+      }
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not update account status."
+      setStatusTarget(null)
+      setFeedback({ type: "error", text: message })
+    } finally {
+      setIsUpdatingStatus(false)
+    }
   }
 
   const startIndex = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1
@@ -337,22 +411,35 @@ export function AdminUsersManager({
         </div>
       </header>
 
-      {/* নতুন ম্যানেজার তৈরি হলে সফলতার বার্তা */}
-      {successMessage ? (
+      {/* অ্যাকশন ফিডব্যাক ব্যানার (সাকসেস / এরর) */}
+      {feedback ? (
         <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={cn(
+            "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm",
+            feedback.type === "error"
+              ? "border-destructive/30 bg-destructive/10 text-destructive"
+              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+          )}
         >
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
-            <span>{successMessage}</span>
+            {feedback.type === "error" ? (
+              <AlertCircle className="size-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
+            )}
+            <span>{feedback.text}</span>
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={() => setSuccessMessage(null)}
-            className="text-emerald-800 hover:bg-emerald-100 hover:text-emerald-950"
+            onClick={() => setFeedback(null)}
+            className={cn(
+              feedback.type === "error"
+                ? "text-destructive hover:bg-destructive/15"
+                : "text-emerald-800 hover:bg-emerald-100 hover:text-emerald-950"
+            )}
             aria-label="Dismiss notification"
           >
             <X className="size-4" />
@@ -516,7 +603,8 @@ export function AdminUsersManager({
                     ) : null}
                     <th className="px-4 py-3.5">Contact</th>
                     <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Joined</th>
+                    <th className="px-4 py-3.5 text-right">Joined</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -594,8 +682,44 @@ export function AdminUsersManager({
                         </div>
                       </td>
 
-                      <td className="px-5 py-3.5 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                      <td className="px-4 py-3.5 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatJoinedDate(user.createdAt)}
+                      </td>
+
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isUpdatingStatus}
+                          onClick={() => {
+                            setFeedback(null)
+                            setStatusTarget(user)
+                          }}
+                          className={cn(
+                            "h-8",
+                            user.isActive
+                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                          )}
+                          aria-label={
+                            user.isActive
+                              ? `Deactivate ${user.name}`
+                              : `Activate ${user.name}`
+                          }
+                        >
+                          {user.isActive ? (
+                            <>
+                              <UserX className="size-3.5" />
+                              Deactivate
+                            </>
+                          ) : (
+                            <>
+                              <UserCheck className="size-3.5" />
+                              Activate
+                            </>
+                          )}
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -663,6 +787,35 @@ export function AdminUsersManager({
                       Joined {formatJoinedDate(user.createdAt)}
                     </p>
                   </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isUpdatingStatus}
+                    onClick={() => {
+                      setFeedback(null)
+                      setStatusTarget(user)
+                    }}
+                    className={cn(
+                      "w-full",
+                      user.isActive
+                        ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                    )}
+                  >
+                    {user.isActive ? (
+                      <>
+                        <UserX className="size-3.5" />
+                        Deactivate {isManagerView ? "Manager" : "Customer"}
+                      </>
+                    ) : (
+                      <>
+                        <UserCheck className="size-3.5" />
+                        Activate {isManagerView ? "Manager" : "Customer"}
+                      </>
+                    )}
+                  </Button>
                 </div>
               ))}
             </div>
@@ -710,6 +863,124 @@ export function AdminUsersManager({
           </>
         )}
       </Card>
+
+      {/* অ্যাকাউন্ট স্ট্যাটাস (Activate / Deactivate) কনফার্মেশন মডাল */}
+      {statusTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-[1px]"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="user-status-dialog-title"
+          aria-describedby="user-status-dialog-description"
+        >
+          <Card className="w-full max-w-md rounded-xl border-border bg-card shadow-xl">
+            <CardContent className="space-y-4 p-6">
+              <div className="flex items-start gap-3">
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-full",
+                    statusTarget.isActive
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-emerald-50 text-emerald-700"
+                  )}
+                >
+                  {statusTarget.isActive ? (
+                    <ShieldAlert className="size-5" />
+                  ) : (
+                    <UserCheck className="size-5" />
+                  )}
+                </span>
+                <div className="space-y-1.5">
+                  <h2
+                    id="user-status-dialog-title"
+                    className="font-heading text-lg font-semibold text-foreground"
+                  >
+                    {statusTarget.isActive
+                      ? `Deactivate ${isManagerView ? "Manager" : "Customer"}?`
+                      : `Activate ${isManagerView ? "Manager" : "Customer"}?`}
+                  </h2>
+                  <p
+                    id="user-status-dialog-description"
+                    className="text-sm leading-relaxed text-muted-foreground"
+                  >
+                    {statusTarget.isActive ? (
+                      isManagerView ? (
+                        <>
+                          <span className="font-medium text-foreground">
+                            {statusTarget.name}
+                          </span>{" "}
+                          will be marked as inactive. All of their catering
+                          packages will be automatically hidden from customers,
+                          and manager actions will be paused until reactivated.
+                          They can still book other packages as a customer.
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-medium text-foreground">
+                            {statusTarget.name}
+                          </span>{" "}
+                          will be marked as inactive until reactivated by an
+                          administrator.
+                        </>
+                      )
+                    ) : isManagerView ? (
+                      <>
+                        <span className="font-medium text-foreground">
+                          {statusTarget.name}
+                        </span>{" "}
+                        will be reactivated. Their manager access will be
+                        restored and previously available packages will become
+                        visible to customers again.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-foreground">
+                          {statusTarget.name}
+                        </span>{" "}
+                        will be marked as active again.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isUpdatingStatus}
+                  onClick={() => setStatusTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant={statusTarget.isActive ? "destructive" : "default"}
+                  disabled={isUpdatingStatus}
+                  onClick={handleConfirmStatusChange}
+                >
+                  {isUpdatingStatus ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Updating...
+                    </>
+                  ) : statusTarget.isActive ? (
+                    <>
+                      <UserX className="size-4" />
+                      Deactivate
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="size-4" />
+                      Activate
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -18,6 +18,7 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
   Users,
   UtensilsCrossed,
@@ -44,6 +45,7 @@ import type {
   CateringPackage,
   DeletePackageData,
 } from "@/types/package.types"
+import type { UserProfile } from "@/types/user.types"
 
 // ব্যাকএন্ড API বেস URL (পাবলিক পরিবেশ ভেরিয়েবল থেকে নেওয়া হয়)
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
@@ -173,6 +175,31 @@ async function requestCategories(
 }
 
 /**
+ * ম্যানেজারের সর্বশেষ প্রোফাইল ও অ্যাক্টিভ স্ট্যাটাস ব্যাকএন্ড থেকে আনে,
+ * যাতে অ্যাডমিন স্ট্যাটাস পরিবর্তন করলে সাথে সাথেই সঠিক UI ও সতর্কবার্তা দেখানো যায়।
+ */
+async function requestManagerProfile(
+  managerId: string,
+  signal?: AbortSignal
+): Promise<UserProfile | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/users/me?userId=${encodeURIComponent(managerId)}`,
+    {
+      cache: "no-store",
+      credentials: "include",
+      signal,
+    }
+  )
+  const payload = await safeParseJson<UserProfile>(response)
+
+  if (!response.ok || !payload?.success || !payload.data) {
+    return null
+  }
+
+  return payload.data
+}
+
+/**
  * প্যাকেজের বর্তমান অবস্থার ভিত্তিতে স্ট্যাটাস ব্যাজের টেক্সট ও স্টাইল নির্ধারণ করে।
  */
 function getStatusBadge(pkg: CateringPackage): {
@@ -223,6 +250,9 @@ export function ManagerPackagesManager() {
     totalPages: 0,
   })
   const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [managerProfile, setManagerProfile] = useState<UserProfile | null>(null)
+  const isManagerInactive =
+    managerProfile !== null && !managerProfile.isActive
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -310,6 +340,35 @@ export function ManagerPackagesManager() {
     }
   }, [isSessionPending, managerId, filters, reloadTick])
 
+  // ম্যানেজার প্রোফাইলের লাইভ isActive স্ট্যাটাস যাচাই করে (রিফ্রেশ ক্লিক করলেও পুনরায় চেক হয়)
+  useEffect(() => {
+    if (isSessionPending) {
+      return
+    }
+
+    if (!managerId) {
+      const frameId = requestAnimationFrame(() => {
+        setManagerProfile(null)
+      })
+      return () => cancelAnimationFrame(frameId)
+    }
+
+    const controller = new AbortController()
+    requestManagerProfile(managerId, controller.signal)
+      .then((profile) => {
+        if (!controller.signal.aborted) {
+          setManagerProfile(profile)
+        }
+      })
+      .catch(() => {
+        // প্রোফাইল স্ট্যাটাস লোড ব্যর্থ হলে প্যাকেজ তালিকা ব্যবহারে বাধা দেওয়া হয় না
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [isSessionPending, managerId, reloadTick])
+
   const hasActiveFilters =
     filters.search !== "" ||
     filters.category !== "all" ||
@@ -347,7 +406,7 @@ export function ManagerPackagesManager() {
 
   // এক ক্লিকে প্যাকেজ পাবলিক পেজে Available/Hidden টগল করে (PATCH /:id)
   async function handleToggleAvailability(pkg: CateringPackage) {
-    if (pkg.isArchived || togglingId) {
+    if (isManagerInactive || pkg.isArchived || togglingId) {
       return
     }
 
@@ -396,7 +455,7 @@ export function ManagerPackagesManager() {
 
   // কনফার্মেশন ডায়ালগ নিশ্চিত করলে প্যাকেজ নিরাপদভাবে আর্কাইভ করে (DELETE /:id)
   async function handleConfirmArchive() {
-    if (!archiveTarget || isArchiving) {
+    if (isManagerInactive || !archiveTarget || isArchiving) {
       return
     }
 
@@ -471,8 +530,11 @@ export function ManagerPackagesManager() {
     handleRefresh()
   }
 
+  // ম্যানেজার ইনঅ্যাক্টিভ হলে ক্রিয়েট/এডিট ফর্ম বন্ধ করে সরাসরি লিস্ট ও সতর্কবার্তা দেখানো হয়
+  const effectiveViewMode: ViewMode = isManagerInactive ? "list" : viewMode
+
   // ক্রিয়েট বা এডিট মোডে থাকলে শেয়ার্ড AddPackageForm দেখানো হয়
-  if (viewMode === "create") {
+  if (effectiveViewMode === "create") {
     return (
       <section className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -503,7 +565,7 @@ export function ManagerPackagesManager() {
     )
   }
 
-  if (viewMode === "edit" && editingPackage) {
+  if (effectiveViewMode === "edit" && editingPackage) {
     return (
       <section className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -564,13 +626,59 @@ export function ManagerPackagesManager() {
             setFeedback(null)
             setViewMode("create")
           }}
-          disabled={!managerId}
+          disabled={!managerId || isManagerInactive}
+          title={
+            isManagerInactive
+              ? "Your manager account is inactive. Contact admin to reactivate."
+              : undefined
+          }
           className="h-9 shadow-sm"
         >
           <PackagePlus className="size-4" />
           Add Package
         </Button>
       </header>
+
+      {/* ম্যানেজার অ্যাকাউন্ট ইনঅ্যাক্টিভ থাকলে পরিষ্কার সতর্কবার্তা */}
+      {isManagerInactive ? (
+        <Card
+          role="alert"
+          className="rounded-xl border-amber-300 bg-amber-50/90 shadow-sm"
+        >
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+                <ShieldAlert className="size-5" />
+              </span>
+              <div className="space-y-1 text-sm">
+                <h2 className="font-semibold text-amber-950">
+                  Manager Account Inactive
+                </h2>
+                <p className="leading-relaxed text-amber-900/90">
+                  Your manager account is currently inactive. Your packages are
+                  hidden from customers, and you cannot create, edit, hide/show,
+                  or archive packages right now. Please contact an administrator
+                  to reactivate your account. You can still browse and book
+                  other catering packages as a customer.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+            >
+              <RefreshCw
+                className={cn("size-3.5", isLoading && "animate-spin")}
+              />
+              Refresh Status
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* সেশন না থাকলে লগইন করার স্পষ্ট বার্তা */}
       {!isSessionPending && !managerId ? (
@@ -801,7 +909,7 @@ export function ManagerPackagesManager() {
             ) : (
               <Button
                 onClick={() => setViewMode("create")}
-                disabled={!managerId}
+                disabled={!managerId || isManagerInactive}
               >
                 <PackagePlus className="size-4" />
                 Add First Package
@@ -895,7 +1003,7 @@ export function ManagerPackagesManager() {
                             <Button
                               variant="outline"
                               size="icon"
-                              disabled={pkg.isArchived}
+                              disabled={isManagerInactive || pkg.isArchived}
                               onClick={() => {
                                 setFeedback(null)
                                 setEditingPackage(pkg)
@@ -903,9 +1011,11 @@ export function ManagerPackagesManager() {
                               }}
                               className="size-8"
                               title={
-                                pkg.isArchived
-                                  ? "Archived packages cannot be edited"
-                                  : "Edit package"
+                                isManagerInactive
+                                  ? "Manager account is inactive"
+                                  : pkg.isArchived
+                                    ? "Archived packages cannot be edited"
+                                    : "Edit package"
                               }
                               aria-label={`Edit ${pkg.name}`}
                             >
@@ -915,15 +1025,21 @@ export function ManagerPackagesManager() {
                             <Button
                               variant="outline"
                               size="icon"
-                              disabled={pkg.isArchived || isRowToggling}
+                              disabled={
+                                isManagerInactive ||
+                                pkg.isArchived ||
+                                isRowToggling
+                              }
                               onClick={() => handleToggleAvailability(pkg)}
                               className="size-8"
                               title={
-                                pkg.isArchived
-                                  ? "Archived package"
-                                  : pkg.isAvailable
-                                    ? "Hide from customers"
-                                    : "Show to customers"
+                                isManagerInactive
+                                  ? "Manager account is inactive"
+                                  : pkg.isArchived
+                                    ? "Archived package"
+                                    : pkg.isAvailable
+                                      ? "Hide from customers"
+                                      : "Show to customers"
                               }
                               aria-label={
                                 pkg.isAvailable
@@ -943,13 +1059,15 @@ export function ManagerPackagesManager() {
                             <Button
                               variant="outline"
                               size="icon"
-                              disabled={pkg.isArchived}
+                              disabled={isManagerInactive || pkg.isArchived}
                               onClick={() => setArchiveTarget(pkg)}
                               className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                               title={
-                                pkg.isArchived
-                                  ? "Already archived"
-                                  : "Archive package"
+                                isManagerInactive
+                                  ? "Manager account is inactive"
+                                  : pkg.isArchived
+                                    ? "Already archived"
+                                    : "Archive package"
                               }
                               aria-label={`Archive ${pkg.name}`}
                             >
@@ -1011,7 +1129,7 @@ export function ManagerPackagesManager() {
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={pkg.isArchived}
+                        disabled={isManagerInactive || pkg.isArchived}
                         onClick={() => {
                           setFeedback(null)
                           setEditingPackage(pkg)
@@ -1025,7 +1143,9 @@ export function ManagerPackagesManager() {
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={pkg.isArchived || isRowToggling}
+                        disabled={
+                          isManagerInactive || pkg.isArchived || isRowToggling
+                        }
                         onClick={() => handleToggleAvailability(pkg)}
                         className="flex-1"
                       >
@@ -1041,7 +1161,7 @@ export function ManagerPackagesManager() {
                       <Button
                         variant="outline"
                         size="icon"
-                        disabled={pkg.isArchived}
+                        disabled={isManagerInactive || pkg.isArchived}
                         onClick={() => setArchiveTarget(pkg)}
                         className="size-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         aria-label={`Archive ${pkg.name}`}

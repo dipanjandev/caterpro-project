@@ -161,7 +161,7 @@ export const createManagerSchema = z.object({
 });
 
 /**
- * PATCH /api/v1/users/:id/role প্যারামিটার ভ্যালিডেশন স্কিমা।
+ * PATCH /api/v1/users/:id/role এবং PATCH /api/v1/users/:id/status প্যারামিটার ভ্যালিডেশন স্কিমা।
  */
 export const userIdParamSchema = z.object({
   id: objectIdSchema,
@@ -177,8 +177,19 @@ export const updateUserRoleSchema = z.object({
   }),
 });
 
+/**
+ * PATCH /api/v1/users/:id/status বডি ভ্যালিডেশন স্কিমা।
+ * অ্যাডমিন ইউজারের অ্যাকাউন্ট স্ট্যাটাস (active / inactive) নিরাপদভাবে আপডেট করে।
+ */
+export const updateUserStatusSchema = z.object({
+  isActive: z.boolean({
+    error: "isActive must be a boolean value.",
+  }),
+});
+
 export type CreateManagerInput = z.infer<typeof createManagerSchema>;
 export type GetMeQueryInput = z.infer<typeof getMeQuerySchema>;
 export type GetUsersQueryInput = z.infer<typeof getUsersQuerySchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
+export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;

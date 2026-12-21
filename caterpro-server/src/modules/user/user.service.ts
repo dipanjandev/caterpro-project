@@ -256,6 +256,46 @@ async function updateUserRole(userId: string, role: UserRole): Promise<IUser> {
   return updatedUser;
 }
 
+/**
+ * অ্যাডমিনের মাধ্যমে একজন ইউজারের অ্যাক্টিভ স্ট্যাটাস (isActive: true/false) আপডেট করে।
+ * ম্যানেজারের ক্ষেত্রে isActive: false হলে তার প্যাকেজগুলো পাবলিক সাইট থেকে স্বয়ংক্রিয়ভাবে
+ * হাইড হয়ে যাবে, তবে প্যাকেজের নিজস্ব isAvailable মান অপরিবর্তিত থাকবে।
+ */
+async function updateUserStatus(
+  userId: string,
+  isActive: boolean,
+): Promise<IUser> {
+  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে অ্যাডমিন যেন নিজের অ্যাকাউন্ট নিজে inactive করতে না পারে তা যাচাই করতে হবে।
+  const existingUser = await User.findById(userId)
+    .select(PUBLIC_USER_PROFILE_FIELDS)
+    .lean();
+
+  if (!existingUser) {
+    throw new AppError(404, "User not found.");
+  }
+
+  if (existingUser.isActive === isActive) {
+    return existingUser;
+  }
+
+  const updatedUser = await User.findByIdAndUpdate(
+    userId,
+    { $set: { isActive } },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  )
+    .select(PUBLIC_USER_PROFILE_FIELDS)
+    .lean();
+
+  if (!updatedUser) {
+    throw new AppError(404, "User not found.");
+  }
+
+  return updatedUser;
+}
+
 // ইউজার মডিউলের বিজনেস লজিক একসাথে এক্সপোর্ট করা হলো
 export const userService = {
   createManager,
@@ -263,4 +303,5 @@ export const userService = {
   getMyProfile,
   updateMyProfile,
   updateUserRole,
+  updateUserStatus,
 };

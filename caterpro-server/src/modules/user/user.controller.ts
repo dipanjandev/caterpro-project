@@ -9,6 +9,7 @@ import {
   getUsersQuerySchema,
   updateMeSchema,
   updateUserRoleSchema,
+  updateUserStatusSchema,
   userIdParamSchema,
 } from "./user.validation.js";
 
@@ -146,6 +147,32 @@ export async function updateUserRole(
     res.status(200).json({
       success: true,
       message: `User role updated to ${role}.`,
+      data: updatedUser,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/v1/users/:id/status কন্ট্রোলার (Admin):
+ * নির্দিষ্ট ইউজারের অ্যাকাউন্ট স্ট্যাটাস (active / inactive) আপডেট করে।
+ */
+export async function updateUserStatus(
+  req: Request,
+  res: Response<ApiSuccessResponse<IUser>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = userIdParamSchema.parse(req.params);
+    const { isActive } = updateUserStatusSchema.parse(req.body);
+    const updatedUser = await userService.updateUserStatus(id, isActive);
+
+    res.status(200).json({
+      success: true,
+      message: isActive
+        ? "User account activated successfully."
+        : "User account deactivated successfully.",
       data: updatedUser,
     });
   } catch (error: unknown) {

@@ -2,6 +2,7 @@ import { type SortOrder, Types } from "mongoose";
 import { type PaginationMeta } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
 import { Category } from "../category/category.model.js";
+import { User } from "../user/user.model.js";
 import { type IPackage, Package } from "./package.model.js";
 import {
   type AdminPackagesQueryInput,
@@ -176,16 +177,35 @@ async function createPackage(payload: CreatePackageInput): Promise<IPackage> {
 
 /**
  * পাবলিক ক্যাটারিং প্যাকেজ লিস্ট সংগ্রহ করে:
- * আর্কাইভড বা অনুপলব্ধ প্যাকেজ বাদ দিয়ে সার্চ, ক্যাটাগরি, প্রাইস রেঞ্জ, featured,
- * সর্টিং এবং পেজিনেশন অনুযায়ী ডাটাবেস থেকে ডেটা ও meta রিটার্ন করে।
+ * আর্কাইভড/অনুপলব্ধ প্যাকেজ ও inactive বা non-manager ইউজারের প্যাকেজ বাদ দিয়ে
+ * সার্চ, ক্যাটাগরি, প্রাইস রেঞ্জ, featured, সর্টিং এবং পেজিনেশন অনুযায়ী ডেটা ও meta রিটার্ন করে।
  */
 async function getPublicPackages(
   query: GetPackagesQueryInput,
 ): Promise<PackageListResult> {
-  // TODO: Users/Security ধাপে inactive manager (isActive: false)-দের প্যাকেজও বাদ দিতে হবে।
+  // কুয়েরি-টাইমে শুধু অ্যাক্টিভ ম্যানেজারদের প্যাকেজ নেওয়া হচ্ছে,
+  // যাতে ম্যানেজার inactive হলে তার প্যাকেজগুলোর নিজস্ব isAvailable ফ্ল্যাগ নষ্ট না হয়েও অটোমেটিক হাইড থাকে।
+  const activeManagerIds = await User.distinct("_id", {
+    role: "manager",
+    isActive: true,
+  });
+
+  if (activeManagerIds.length === 0) {
+    return {
+      packages: [],
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total: 0,
+        totalPages: 0,
+      },
+    };
+  }
+
   const filter: Record<string, unknown> = {
     isArchived: false,
     isAvailable: true,
+    managerId: { $in: activeManagerIds },
   };
 
   if (query.search) {
@@ -253,7 +273,7 @@ async function getAllPackagesForAdmin(
 
 /**
  * আইডি অনুযায়ী একটি পাবলিক ক্যাটারিং প্যাকেজের বিস্তারিত তথ্য রিটার্ন করে।
- * প্যাকেজ না থাকলে বা আর্কাইভড/অনুপলব্ধ হলে 404 এরর দেয়।
+ * প্যাকেজ না থাকলে, আর্কাইভড/অনুপলব্ধ হলে বা এর ম্যানেজার inactive/non-manager হলে 404 এরর দেয়।
  */
 async function getPublicPackageById(id: string): Promise<IPopulatedPackage> {
   // TODO: সিকিউরিটি ধাপে owner manager/admin-এর জন্য আর্কাইভড ভিউ এবং manager info ও reviews যুক্ত হবে।
@@ -266,6 +286,16 @@ async function getPublicPackageById(id: string): Promise<IPopulatedPackage> {
     .lean<IPopulatedPackage | null>();
 
   if (!packageDoc) {
+    throw new AppError(404, "Package not found.");
+  }
+
+  const isManagerActive = await User.exists({
+    _id: packageDoc.managerId,
+    role: "manager",
+    isActive: true,
+  });
+
+  if (!isManagerActive) {
     throw new AppError(404, "Package not found.");
   }
 
