@@ -47,11 +47,11 @@
 - [x] Create `Package` Mongoose model with embedded `menuItems[]`
 - [x] `GET /api/v1/packages` (Public search, category filter, price range filter, featured, sorting, pagination — *inactive manager exclusion pending security pass*)
 - [x] `GET /api/v1/packages/:id` (Public package details with embedded menu — *manager info & reviews pending Users/Reviews modules*)
-- [ ] `GET /api/v1/packages/manage/my` (Manager own packages list)
-- [ ] `GET /api/v1/packages/manage/all` (Admin all packages moderation list)
+- [x] `GET /api/v1/packages/manage/my` (Manager own packages list — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/packages/manage/all` (Admin all packages moderation list — *auth/RBAC pending security pass*)
 - [x] `POST /api/v1/packages` (Active Manager create package with embedded `menuItems` — *auth/RBAC & `isActive` guard pending security pass*)
-- [ ] `PATCH /api/v1/packages/:id` (Owner Manager / Admin update; `isFeatured` Admin-only)
-- [ ] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise)
+- [x] `PATCH /api/v1/packages/:id` (Owner Manager / Admin update; `isFeatured` Admin-only — *auth/RBAC, ownership & admin-only `isFeatured` guard pending security pass*)
+- [x] `DELETE /api/v1/packages/:id` (Hard delete if no bookings; soft-archive `isArchived: true` otherwise — *soft-archive done; auth/RBAC & `Booking.exists` check pending Booking/security pass*)
 
 ## Milestone 3: Booking Workflow & Server-Side Calculations
 - [ ] Create `Booking` Mongoose model with `packageSnapshot`
@@ -95,7 +95,7 @@
 - [x] Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile `Sheet` menu)
 - [ ] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
 - [x] Login page (`/login`) and Register page (`/register`)
-- [x] Shared Dashboard layout shell (`DashboardShell.tsx`) with `/dashboard/{customer,manager,admin}` placeholder routes
+- [x] Shared Dashboard layout shell (`DashboardShell.tsx`) with role-based sidebar (`DashboardSidebarNav.tsx`) and `/dashboard/{customer,manager,admin}` placeholder routes
 - [ ] Not Found (`404`) and Unauthorized pages
 
 ### Public Pages
@@ -106,27 +106,27 @@
 
 ### Customer Dashboard (`/dashboard/customer`)
 - [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
-- [ ] Browse packages (`/dashboard/customer/packages`)
-- [ ] My bookings list (`/dashboard/customer/bookings`)
+- [ ] Browse packages (`/dashboard/customer/packages`) *(placeholder route ready)*
+- [ ] My bookings list (`/dashboard/customer/bookings`) *(placeholder route ready)*
 - [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`)
-- [ ] Profile page (`/dashboard/customer/profile`)
+- [ ] Profile page (`/dashboard/customer/profile`) *(placeholder route ready)*
 
 ### Manager Dashboard (`/dashboard/manager`)
 - [ ] Dashboard overview with charts (`/dashboard/manager`) *(placeholder route ready)*
-- [ ] Packages & embedded menu management (`/dashboard/manager/packages`) *(Add Package form & API done; list/edit/archive pending)*
-- [ ] Booking requests accept/reject (`/dashboard/manager/bookings`)
-- [ ] Event progress transitions (`/dashboard/manager/events`)
-- [ ] Payments overview (`/dashboard/manager/payments`)
-- [ ] Business profile page (`/dashboard/manager/profile`)
+- [x] Packages & embedded menu management (`/dashboard/manager/packages`) *(list, create, edit, availability toggle & soft-archive done; auth/RBAC pending security pass)*
+- [ ] Booking requests accept/reject (`/dashboard/manager/bookings`) *(placeholder route ready)*
+- [ ] Event progress transitions (`/dashboard/manager/events`) *(placeholder route ready)*
+- [ ] Payments overview (`/dashboard/manager/payments`) *(placeholder route ready)*
+- [ ] Business profile page (`/dashboard/manager/profile`) *(placeholder route ready)*
 
 ### Admin Dashboard (`/dashboard/admin`)
 - [ ] Dashboard overview with charts (`/dashboard/admin`) *(placeholder route ready)*
-- [ ] Managers management (`/dashboard/admin/managers`)
-- [ ] Customers management (`/dashboard/admin/customers`)
-- [ ] Packages moderation & featured toggle (`/dashboard/admin/packages`)
-- [ ] Categories CRUD (`/dashboard/admin/categories`)
-- [ ] Bookings monitoring & moderation (`/dashboard/admin/bookings`)
-- [ ] Transactions monitoring (`/dashboard/admin/transactions`)
+- [ ] Managers management (`/dashboard/admin/managers`) *(placeholder route ready)*
+- [ ] Customers management (`/dashboard/admin/customers`) *(placeholder route ready)*
+- [x] Packages moderation & featured toggle (`/dashboard/admin/packages`) *(list, filters, pagination, featured/availability toggle & soft-archive done; auth/RBAC pending security pass)*
+- [ ] Categories CRUD (`/dashboard/admin/categories`) *(placeholder route ready)*
+- [ ] Bookings monitoring & moderation (`/dashboard/admin/bookings`) *(placeholder route ready)*
+- [ ] Transactions monitoring (`/dashboard/admin/transactions`) *(placeholder route ready)*
 
 ### Polish & Final Submission Check
 - [ ] Add responsive sidebar/header, loading skeletons, empty states, confirmation dialogs (`AlertDialog`), and toasts across all dashboards
