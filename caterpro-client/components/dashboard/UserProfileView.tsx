@@ -1,11 +1,6 @@
 "use client"
 
-import {
-  useEffect,
-  useState,
-  type ChangeEvent,
-  type SubmitEvent,
-} from "react"
+import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import {
@@ -17,6 +12,7 @@ import {
   CheckCircle2,
   ImageIcon,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   Pencil,
@@ -29,6 +25,7 @@ import {
   X,
 } from "lucide-react"
 
+import { useManagerStatus } from "@/components/dashboard/ManagerStatusProvider"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -258,7 +255,7 @@ function ProfileField({
         </p>
         <p
           className={cn(
-            "text-sm break-words",
+            "wrap-break-words text-sm",
             hasValue
               ? "font-medium text-foreground"
               : "text-muted-foreground italic"
@@ -282,6 +279,8 @@ export function UserProfileView({
 }: UserProfileViewProps) {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const userId = session?.user?.id ?? null
+  const managerStatus = useManagerStatus()
+  const managerStatusVersion = managerStatus?.statusVersion ?? 0
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -353,9 +352,9 @@ export function UserProfileView({
     return () => {
       controller.abort()
     }
-  }, [isSessionPending, userId, reloadTick])
+  }, [isSessionPending, userId, reloadTick, managerStatusVersion])
 
-  // রিফ্রেশ বাটনে ক্লিক করলে পুনরায় ব্যাকএন্ড থেকে সর্বশেষ তথ্য আনে
+  // রিফ্রেশ বাটনে ক্লিক করলে প্রোফাইল ও ম্যানেজার স্ট্যাটাস পুনরায় ব্যাকএন্ড থেকে আনে
   function handleRefresh() {
     if (!userId) {
       return
@@ -364,6 +363,7 @@ export function UserProfileView({
     setErrorMessage(null)
     setFeedback(null)
     setReloadTick((prev) => prev + 1)
+    managerStatus?.refreshStatus()
   }
 
   // এডিট মোড চালু করে বর্তমান প্রোফাইল ডেটা ফর্মে বসিয়ে দেয়
@@ -409,6 +409,14 @@ export function UserProfileView({
     event.target.value = ""
 
     if (!file) {
+      return
+    }
+
+    // ইনঅ্যাক্টিভ ম্যানেজার বিজনেস ব্যানার আপলোড করতে পারবে না
+    if (
+      target === "businessImage" &&
+      (!profile || profile.role !== "manager" || !profile.isActive)
+    ) {
       return
     }
 
@@ -474,8 +482,8 @@ export function UserProfileView({
       return
     }
 
-    const isManager = profile.role === "manager"
-    const validationErrors = validateProfileDraft(draft, isManager)
+    const isActiveManager = profile.role === "manager" && profile.isActive
+    const validationErrors = validateProfileDraft(draft, isActiveManager)
 
     if (Object.keys(validationErrors).length > 0) {
       setFormErrors(validationErrors)
@@ -492,8 +500,8 @@ export function UserProfileView({
       address: draft.address.trim(),
     }
 
-    // শুধু ম্যানেজার অ্যাকাউন্টের জন্যই বিজনেস ফিল্ডগুলো পাঠানো হয় (backend গার্ডের সাথে মিলিয়ে)
-    if (isManager) {
+    // শুধু অ্যাক্টিভ ম্যানেজার অ্যাকাউন্টের জন্যই বিজনেস ফিল্ডগুলো পাঠানো হয় (backend গার্ডের সাথে মিলিয়ে)
+    if (isActiveManager) {
       bodyPayload.businessName = draft.businessName.trim()
       bodyPayload.businessDescription = draft.businessDescription.trim()
       bodyPayload.businessImage = draft.businessImage.trim()
@@ -550,7 +558,9 @@ export function UserProfileView({
   const joinedDate = formatJoinedDate(profile?.createdAt)
   const shouldRenderBusiness =
     Boolean(profile) && (showBusinessSection || profile?.role === "manager")
-  const canEditBusiness = profile?.role === "manager"
+  const showBusinessEditSection = profile?.role === "manager"
+  const isInactiveManager = profile?.role === "manager" && !profile.isActive
+  const canEditBusiness = profile?.role === "manager" && profile.isActive
 
   return (
     <div className="space-y-6">
@@ -809,7 +819,10 @@ export function UserProfileView({
 
               {joinedDate && (
                 <div className="flex items-center gap-2 self-start rounded-lg border border-border/80 bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:self-center">
-                  <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                  <CalendarDays
+                    className="size-4 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>Joined {joinedDate}</span>
                 </div>
               )}
@@ -864,7 +877,7 @@ export function UserProfileView({
               <CardContent className="space-y-4">
                 <div className="overflow-hidden rounded-lg border border-border/80 bg-muted/30">
                   {isValidHttpsImageUrl(profile.businessImage) ? (
-                    <div className="relative aspect-[16/6] w-full max-w-xl">
+                    <div className="relative aspect-16/6 w-full max-w-xl">
                       <Image
                         src={profile.businessImage}
                         alt={profile.businessName ?? "Business banner"}
@@ -1071,26 +1084,44 @@ export function UserProfileView({
             </CardContent>
           </Card>
 
-          {/* শুধু ম্যানেজারের জন্য বিজনেস তথ্য এডিট সেকশন */}
-          {canEditBusiness && (
+          {/* শুধু ম্যানেজারের জন্য বিজনেস তথ্য এডিট সেকশন (ইনঅ্যাক্টিভ হলে রিড-অনলি লকড) */}
+          {showBusinessEditSection && (
             <Card>
               <CardHeader>
                 <CardTitle className="font-heading text-lg">
                   Business Information
                 </CardTitle>
                 <CardDescription>
-                  Update your catering business name, description, and banner
-                  image.
+                  {isInactiveManager
+                    ? "Your business details are locked while your manager account is inactive."
+                    : "Update your catering business name, description, and banner image."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
+                {isInactiveManager && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900"
+                  >
+                    <Lock
+                      className="mt-0.5 size-4 shrink-0 text-amber-800"
+                      aria-hidden="true"
+                    />
+                    <p>
+                      Business information cannot be updated until an
+                      administrator reactivates your account. You can still save
+                      changes to your personal profile above.
+                    </p>
+                  </div>
+                )}
+
                 <div className="space-y-3">
                   <Label htmlFor="business-image-url">
                     Business Logo / Banner
                   </Label>
                   <div className="overflow-hidden rounded-lg border border-border/80 bg-muted/30">
                     {isValidHttpsImageUrl(draft.businessImage) ? (
-                      <div className="relative aspect-[16/6] w-full max-w-xl">
+                      <div className="relative aspect-16/6 w-full max-w-xl">
                         <Image
                           src={draft.businessImage}
                           alt={draft.businessName || "Business banner preview"}
@@ -1117,7 +1148,11 @@ export function UserProfileView({
                     onChange={(e) =>
                       updateField("businessImage", e.target.value)
                     }
-                    disabled={isSaving || uploadingField === "businessImage"}
+                    disabled={
+                      !canEditBusiness ||
+                      isSaving ||
+                      uploadingField === "businessImage"
+                    }
                     aria-invalid={Boolean(formErrors.businessImage)}
                   />
                   {formErrors.businessImage && (
@@ -1133,13 +1168,17 @@ export function UserProfileView({
                       accept="image/*"
                       className="sr-only"
                       onChange={(e) => handleImageUpload(e, "businessImage")}
-                      disabled={isSaving || Boolean(uploadingField)}
+                      disabled={
+                        !canEditBusiness || isSaving || Boolean(uploadingField)
+                      }
                     />
                     <label
                       htmlFor="business-image-upload"
                       className={cn(
                         "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground",
-                        (isSaving || Boolean(uploadingField)) &&
+                        (!canEditBusiness ||
+                          isSaving ||
+                          Boolean(uploadingField)) &&
                           "pointer-events-none opacity-50"
                       )}
                     >
@@ -1163,7 +1202,9 @@ export function UserProfileView({
                         size="sm"
                         onClick={() => updateField("businessImage", "")}
                         disabled={
-                          isSaving || uploadingField === "businessImage"
+                          !canEditBusiness ||
+                          isSaving ||
+                          uploadingField === "businessImage"
                         }
                       >
                         Remove
@@ -1181,7 +1222,7 @@ export function UserProfileView({
                     onChange={(e) =>
                       updateField("businessName", e.target.value)
                     }
-                    disabled={isSaving}
+                    disabled={!canEditBusiness || isSaving}
                     placeholder="e.g. Royal Dhaka Catering"
                     aria-invalid={Boolean(formErrors.businessName)}
                   />
@@ -1203,7 +1244,7 @@ export function UserProfileView({
                     onChange={(e) =>
                       updateField("businessDescription", e.target.value)
                     }
-                    disabled={isSaving}
+                    disabled={!canEditBusiness || isSaving}
                     placeholder="Tell customers about your catering specialties and experience..."
                     aria-invalid={Boolean(formErrors.businessDescription)}
                     className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"

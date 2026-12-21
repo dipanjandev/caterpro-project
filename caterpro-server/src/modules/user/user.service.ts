@@ -98,13 +98,15 @@ async function getMyProfile(userId: string): Promise<IUser> {
 /**
  * লগইন করা ইউজারের নিজের প্রোফাইল তথ্য আপডেট করে।
  * খালি স্ট্রিং ("") পাঠানো অপশনাল ফিল্ডগুলো $unset করে পরিষ্কারভাবে মুছে দেয়,
- * এবং নন-ম্যানেজার ইউজার যেন business* ফিল্ড আপডেট করতে না পারে তা যাচাই করে।
+ * এবং নন-ম্যানেজার বা ইনঅ্যাক্টিভ ম্যানেজার যেন business* ফিল্ড আপডেট করতে না পারে তা যাচাই করে।
  */
 async function updateMyProfile(
   userId: string,
   payload: UpdateMeInput,
 ): Promise<IUser> {
-  const existingUser = await User.findById(userId).select("_id role").lean();
+  const existingUser = await User.findById(userId)
+    .select("_id role isActive")
+    .lean();
 
   if (!existingUser) {
     throw new AppError(404, "User not found.");
@@ -118,6 +120,13 @@ async function updateMyProfile(
     throw new AppError(
       403,
       "Only catering managers can update business profile fields.",
+    );
+  }
+
+  if (!existingUser.isActive && hasBusinessField) {
+    throw new AppError(
+      403,
+      "Inactive manager accounts cannot update business profile fields.",
     );
   }
 

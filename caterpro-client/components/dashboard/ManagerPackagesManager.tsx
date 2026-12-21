@@ -18,7 +18,6 @@ import {
   Pencil,
   RefreshCw,
   Search,
-  ShieldAlert,
   Sparkles,
   Users,
   UtensilsCrossed,
@@ -26,6 +25,7 @@ import {
 } from "lucide-react"
 
 import { AddPackageForm } from "@/components/dashboard/AddPackageForm"
+import { useManagerStatus } from "@/components/dashboard/ManagerStatusProvider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -45,7 +45,6 @@ import type {
   CateringPackage,
   DeletePackageData,
 } from "@/types/package.types"
-import type { UserProfile } from "@/types/user.types"
 
 // ব্যাকএন্ড API বেস URL (পাবলিক পরিবেশ ভেরিয়েবল থেকে নেওয়া হয়)
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
@@ -175,31 +174,6 @@ async function requestCategories(
 }
 
 /**
- * ম্যানেজারের সর্বশেষ প্রোফাইল ও অ্যাক্টিভ স্ট্যাটাস ব্যাকএন্ড থেকে আনে,
- * যাতে অ্যাডমিন স্ট্যাটাস পরিবর্তন করলে সাথে সাথেই সঠিক UI ও সতর্কবার্তা দেখানো যায়।
- */
-async function requestManagerProfile(
-  managerId: string,
-  signal?: AbortSignal
-): Promise<UserProfile | null> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/users/me?userId=${encodeURIComponent(managerId)}`,
-    {
-      cache: "no-store",
-      credentials: "include",
-      signal,
-    }
-  )
-  const payload = await safeParseJson<UserProfile>(response)
-
-  if (!response.ok || !payload?.success || !payload.data) {
-    return null
-  }
-
-  return payload.data
-}
-
-/**
  * প্যাকেজের বর্তমান অবস্থার ভিত্তিতে স্ট্যাটাস ব্যাজের টেক্সট ও স্টাইল নির্ধারণ করে।
  */
 function getStatusBadge(pkg: CateringPackage): {
@@ -250,9 +224,8 @@ export function ManagerPackagesManager() {
     totalPages: 0,
   })
   const [categories, setCategories] = useState<CategoryOption[]>([])
-  const [managerProfile, setManagerProfile] = useState<UserProfile | null>(null)
-  const isManagerInactive =
-    managerProfile !== null && !managerProfile.isActive
+  const managerStatus = useManagerStatus()
+  const isManagerInactive = managerStatus?.isManagerInactive ?? false
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -340,35 +313,6 @@ export function ManagerPackagesManager() {
     }
   }, [isSessionPending, managerId, filters, reloadTick])
 
-  // ম্যানেজার প্রোফাইলের লাইভ isActive স্ট্যাটাস যাচাই করে (রিফ্রেশ ক্লিক করলেও পুনরায় চেক হয়)
-  useEffect(() => {
-    if (isSessionPending) {
-      return
-    }
-
-    if (!managerId) {
-      const frameId = requestAnimationFrame(() => {
-        setManagerProfile(null)
-      })
-      return () => cancelAnimationFrame(frameId)
-    }
-
-    const controller = new AbortController()
-    requestManagerProfile(managerId, controller.signal)
-      .then((profile) => {
-        if (!controller.signal.aborted) {
-          setManagerProfile(profile)
-        }
-      })
-      .catch(() => {
-        // প্রোফাইল স্ট্যাটাস লোড ব্যর্থ হলে প্যাকেজ তালিকা ব্যবহারে বাধা দেওয়া হয় না
-      })
-
-    return () => {
-      controller.abort()
-    }
-  }, [isSessionPending, managerId, reloadTick])
-
   const hasActiveFilters =
     filters.search !== "" ||
     filters.category !== "all" ||
@@ -397,11 +341,12 @@ export function ManagerPackagesManager() {
     updateFilters(DEFAULT_FILTERS)
   }
 
-  // প্যাকেজ তালিকা ম্যানুয়ালি রিফ্রেশ করে
+  // প্যাকেজ তালিকা ও ম্যানেজার স্ট্যাটাস একসাথে রিফ্রেশ করে
   function handleRefresh() {
     setIsLoading(true)
     setListError(null)
     setReloadTick((prev) => prev + 1)
+    managerStatus?.refreshStatus()
   }
 
   // এক ক্লিকে প্যাকেজ পাবলিক পেজে Available/Hidden টগল করে (PATCH /:id)
@@ -639,47 +584,6 @@ export function ManagerPackagesManager() {
         </Button>
       </header>
 
-      {/* ম্যানেজার অ্যাকাউন্ট ইনঅ্যাক্টিভ থাকলে পরিষ্কার সতর্কবার্তা */}
-      {isManagerInactive ? (
-        <Card
-          role="alert"
-          className="rounded-xl border-amber-300 bg-amber-50/90 shadow-sm"
-        >
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-                <ShieldAlert className="size-5" />
-              </span>
-              <div className="space-y-1 text-sm">
-                <h2 className="font-semibold text-amber-950">
-                  Manager Account Inactive
-                </h2>
-                <p className="leading-relaxed text-amber-900/90">
-                  Your manager account is currently inactive. Your packages are
-                  hidden from customers, and you cannot create, edit, hide/show,
-                  or archive packages right now. Please contact an administrator
-                  to reactivate your account. You can still browse and book
-                  other catering packages as a customer.
-                </p>
-              </div>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isLoading}
-              className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
-            >
-              <RefreshCw
-                className={cn("size-3.5", isLoading && "animate-spin")}
-              />
-              Refresh Status
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
       {/* সেশন না থাকলে লগইন করার স্পষ্ট বার্তা */}
       {!isSessionPending && !managerId ? (
         <Card className="rounded-xl border-destructive/30 bg-destructive/5 shadow-sm">
@@ -766,7 +670,7 @@ export function ManagerPackagesManager() {
                   }
                 }}
               >
-                <SelectTrigger className="w-[165px] bg-background data-[size=default]:h-9">
+                <SelectTrigger className="w-41.25 bg-background data-[size=default]:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -791,7 +695,7 @@ export function ManagerPackagesManager() {
                   }
                 }}
               >
-                <SelectTrigger className="w-[140px] bg-background data-[size=default]:h-9">
+                <SelectTrigger className="w-35 bg-background data-[size=default]:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -814,7 +718,7 @@ export function ManagerPackagesManager() {
                   }
                 }}
               >
-                <SelectTrigger className="w-[155px] bg-background data-[size=default]:h-9">
+                <SelectTrigger className="w-38.75 bg-background data-[size=default]:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
