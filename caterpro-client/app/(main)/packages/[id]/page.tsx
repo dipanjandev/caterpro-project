@@ -6,7 +6,6 @@ import { notFound } from "next/navigation"
 import {
   AlertCircle,
   ArrowLeft,
-  CalendarClock,
   CheckCircle2,
   Info,
   Sparkles,
@@ -14,6 +13,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react"
 
+import { PackageBookingForm } from "@/components/packages/PackageBookingForm"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -452,23 +452,13 @@ export default async function PackageDetailsPage({
                 </li>
               </ul>
 
-              {/* বুকিং মাইলস্টোনে এখানে আসল Booking Form যুক্ত করা হবে */}
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled
-                  className={cn(
-                    buttonVariants({ variant: "default" }),
-                    "h-10 w-full cursor-not-allowed rounded-lg text-sm font-medium opacity-75"
-                  )}
-                >
-                  <CalendarClock className="size-4" aria-hidden="true" />
-                  Booking Coming Soon
-                </button>
-                <p className="text-center text-xs text-muted-foreground">
-                  Online event booking will be enabled in the next milestone.
-                </p>
-              </div>
+              {/* ইন্টারঅ্যাক্টিভ বুকিং ফর্ম (কাস্টমার ও অন্যের প্যাকেজ বুক করতে চাওয়া ম্যানেজারের জন্য) */}
+              <PackageBookingForm
+                packageId={pkg._id}
+                packageManagerId={pkg.managerId}
+                pricePerPerson={pkg.pricePerPerson}
+                minGuestCount={pkg.minGuestCount}
+              />
 
               <Separator />
 

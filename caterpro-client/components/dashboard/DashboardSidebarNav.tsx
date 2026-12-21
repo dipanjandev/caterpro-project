@@ -44,14 +44,14 @@ const ROLE_NAV_ITEMS: Record<UserRole, readonly SidebarNavItem[]> = {
   customer: [
     { label: "Overview", href: "/dashboard/customer", icon: LayoutDashboard },
     {
-      label: "Browse Packages",
-      href: "/dashboard/customer/packages",
-      icon: UtensilsCrossed,
-    },
-    {
       label: "My Bookings",
       href: "/dashboard/customer/bookings",
       icon: ClipboardList,
+    },
+    {
+      label: "Booking Progress",
+      href: "/dashboard/customer/progress",
+      icon: CalendarCheck,
     },
     {
       label: "Profile",
