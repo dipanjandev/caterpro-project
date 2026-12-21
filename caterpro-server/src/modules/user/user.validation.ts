@@ -127,6 +127,40 @@ export const getUsersQuerySchema = z.object({
   ),
 });
 
+/**
+ * POST /api/v1/users/managers (Admin) বডি ভ্যালিডেশন স্কিমা।
+ * নতুন ক্যাটারিং ম্যানেজার অ্যাকাউন্ট তৈরির সময় প্রয়োজনীয় ব্যক্তিগত ও বিজনেস তথ্য যাচাই করে।
+ */
+export const createManagerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters.")
+    .max(100, "Name cannot exceed 100 characters."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: "Please provide a valid email address." })),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Phone number cannot exceed 30 characters.")
+    .optional(),
+  businessName: z
+    .string()
+    .trim()
+    .min(2, "Business name must be at least 2 characters.")
+    .max(150, "Business name cannot exceed 150 characters."),
+  businessDescription: z
+    .string()
+    .trim()
+    .max(1000, "Business description cannot exceed 1000 characters.")
+    .optional(),
+  businessImage: optionalHttpsUrlSchema.optional(),
+});
+
+export type CreateManagerInput = z.infer<typeof createManagerSchema>;
 export type GetMeQueryInput = z.infer<typeof getMeQuerySchema>;
 export type GetUsersQueryInput = z.infer<typeof getUsersQuerySchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;

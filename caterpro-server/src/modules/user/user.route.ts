@@ -1,5 +1,10 @@
 import { Router } from "express";
-import { getAllUsers, getMe, updateMe } from "./user.controller.js";
+import {
+  createManager,
+  getAllUsers,
+  getMe,
+  updateMe,
+} from "./user.controller.js";
 
 // /api/v1/users সংক্রান্ত সব রুট এই রাউটারে রাখা হচ্ছে
 const userRouter: Router = Router();
@@ -7,6 +12,10 @@ const userRouter: Router = Router();
 // অ্যাডমিন ড্যাশবোর্ডের জন্য সব ইউজারের তালিকা (রোল ফিল্টার, সার্চ ও পেজিনেশনসহ)
 // TODO: সিকিউরিটি ধাপে এখানে verifyAuth এবং requireRole(["admin"]) মিডলওয়্যার যুক্ত করতে হবে।
 userRouter.get("/", getAllUsers);
+
+// অ্যাডমিন ড্যাশবোর্ডের জন্য নতুন ক্যাটারিং ম্যানেজার অ্যাকাউন্ট তৈরির এন্ডপয়েন্ট
+// TODO: সিকিউরিটি ধাপে এখানে verifyAuth এবং requireRole(["admin"]) মিডলওয়্যার যুক্ত করতে হবে।
+userRouter.post("/managers", createManager);
 
 // লগইন করা ইউজারের নিজের প্রোফাইল দেখার এন্ডপয়েন্ট
 // TODO: সিকিউরিটি ধাপে এখানে verifyAuth মিডলওয়্যার যুক্ত করতে হবে।

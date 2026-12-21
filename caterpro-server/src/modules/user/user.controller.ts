@@ -4,6 +4,7 @@ import { AppError } from "../../utils/AppError.js";
 import { type IUser } from "./user.model.js";
 import { userService } from "./user.service.js";
 import {
+  createManagerSchema,
   getMeQuerySchema,
   getUsersQuerySchema,
   updateMeSchema,
@@ -17,6 +18,29 @@ function hasBlockedPrivilegeField(body: unknown): boolean {
     return false;
   }
   return "role" in body || "isActive" in body;
+}
+
+/**
+ * POST /api/v1/users/managers কন্ট্রোলার (Admin):
+ * নতুন ক্যাটারিং ম্যানেজার অ্যাকাউন্ট তৈরি করে 201 Created রেসপন্স পাঠায়।
+ */
+export async function createManager(
+  req: Request,
+  res: Response<ApiSuccessResponse<IUser>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validatedData = createManagerSchema.parse(req.body);
+    const manager = await userService.createManager(validatedData);
+
+    res.status(201).json({
+      success: true,
+      message: "Manager account created successfully.",
+      data: manager,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
 }
 
 /**

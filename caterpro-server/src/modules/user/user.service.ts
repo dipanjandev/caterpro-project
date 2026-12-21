@@ -2,6 +2,7 @@ import { type PaginationMeta } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
 import { type IUser, User } from "./user.model.js";
 import {
+  type CreateManagerInput,
   type GetUsersQueryInput,
   type UpdateMeInput,
 } from "./user.validation.js";
@@ -167,8 +168,61 @@ async function updateMyProfile(
   return updatedUser;
 }
 
+/**
+ * অ্যাডমিনের মাধ্যমে নতুন একটি ক্যাটারিং ম্যানেজার অ্যাকাউন্ট তৈরি করে।
+ * ইমেইল আগে থেকে থাকলে 409 Conflict দেয় এবং রোল ও অ্যাক্টিভ স্ট্যাটাস সার্ভার থেকেই manager/true নির্ধারণ করে।
+ */
+async function createManager(payload: CreateManagerInput): Promise<IUser> {
+  const existingUser = await User.exists({ email: payload.email });
+
+  if (existingUser) {
+    throw new AppError(409, "A user with this email already exists.");
+  }
+
+  const managerData: {
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    role: "manager";
+    isActive: boolean;
+    businessName: string;
+    phone?: string;
+    businessDescription?: string;
+    businessImage?: string;
+  } = {
+    name: payload.name,
+    email: payload.email,
+    emailVerified: false,
+    role: "manager",
+    isActive: true,
+    businessName: payload.businessName,
+  };
+
+  if (payload.phone) {
+    managerData.phone = payload.phone;
+  }
+  if (payload.businessDescription) {
+    managerData.businessDescription = payload.businessDescription;
+  }
+  if (payload.businessImage) {
+    managerData.businessImage = payload.businessImage;
+  }
+
+  const created = await User.create(managerData);
+  const manager = await User.findById(created._id)
+    .select(PUBLIC_USER_PROFILE_FIELDS)
+    .lean();
+
+  if (!manager) {
+    throw new AppError(500, "Failed to retrieve created manager account.");
+  }
+
+  return manager;
+}
+
 // ইউজার মডিউলের বিজনেস লজিক একসাথে এক্সপোর্ট করা হলো
 export const userService = {
+  createManager,
   getAllUsers,
   getMyProfile,
   updateMyProfile,
