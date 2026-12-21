@@ -1,8 +1,19 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
+import { AppError } from "../../utils/AppError.js";
 import { type IUser } from "./user.model.js";
 import { userService } from "./user.service.js";
-import { getMeQuerySchema } from "./user.validation.js";
+import { getMeQuerySchema, updateMeSchema } from "./user.validation.js";
+
+/**
+ * রিকোয়েস্ট বডিতে সংরক্ষিত প্রিভিলেজ ফিল্ড (role বা isActive) পাঠানো হয়েছে কি না যাচাই করে।
+ */
+function hasBlockedPrivilegeField(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) {
+    return false;
+  }
+  return "role" in body || "isActive" in body;
+}
 
 /**
  * GET /api/v1/users/me কন্ট্রোলার:
@@ -22,6 +33,42 @@ export async function getMe(
       success: true,
       message: "User profile retrieved successfully.",
       data: user,
+    });
+  } catch (error: unknown) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/v1/users/me কন্ট্রোলার:
+ * ইউজারের নিজের প্রোফাইল ও ম্যানেজারের বিজনেস তথ্য আপডেট করে।
+ * নিরাপত্তার জন্য role ও isActive পরিবর্তনের চেষ্টা 403 এরর দিয়ে ব্লক করে।
+ */
+export async function updateMe(
+  req: Request,
+  res: Response<ApiSuccessResponse<IUser>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (hasBlockedPrivilegeField(req.body)) {
+      throw new AppError(
+        403,
+        "You are not allowed to modify role or account status.",
+      );
+    }
+
+    // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে query-এর বদলে req.user.id ব্যবহার করা হবে।
+    const { userId } = getMeQuerySchema.parse(req.query);
+    const validatedData = updateMeSchema.parse(req.body);
+    const updatedUser = await userService.updateMyProfile(
+      userId,
+      validatedData,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "User profile updated successfully.",
+      data: updatedUser,
     });
   } catch (error: unknown) {
     next(error);
