@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { availabilityRouter } from "../modules/availability/availability.route.js";
+import { bookingRouter } from "../modules/booking/booking.route.js";
 import { categoryRouter } from "../modules/category/category.route.js";
 import { packageRouter } from "../modules/package/package.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
@@ -19,6 +20,9 @@ router.use("/categories", categoryRouter);
 
 // (/api/v1/packages) ক্যাটারিং প্যাকেজ মডিউলের সব রাউট
 router.use("/packages", packageRouter);
+
+// (/api/v1/bookings) ক্যাটারিং বুকিং মডিউলের সব রাউট
+router.use("/bookings", bookingRouter);
 
 // আপলোড এর রাউট
 router.use("/upload", uploadRouter);
