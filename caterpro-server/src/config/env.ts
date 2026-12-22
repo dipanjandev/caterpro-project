@@ -41,6 +41,10 @@ const envSchema = z.object({
       message: "STRIPE_SECRET_KEY must start with sk_",
     })
     .optional(),
+
+  GEMINI_API_KEY: z.string().trim().min(1).optional(),
+
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
 });
 
 /**

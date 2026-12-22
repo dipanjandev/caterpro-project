@@ -8,6 +8,7 @@ import { userRouter } from "../modules/user/user.route.js";
 import { paymentRouter } from "../modules/payment/payment.route.js";
 import { analyticsRouter } from "../modules/analytics/analytics.route.js";
 import { reviewRouter } from "../modules/review/review.route.js";
+import { aiRouter } from "../modules/ai/ai.route.js";
 
 // সব /api/v1 মডিউল রাউট এক জায়গায় যুক্ত করার জন্য সেন্ট্রাল রাউটার
 const router: Router = Router();
@@ -35,6 +36,9 @@ router.use("/reviews", reviewRouter);
 
 // (/api/v1/analytics) ড্যাশবোর্ড অ্যানালিটিক্স মডিউলের সব রাউট
 router.use("/analytics", analyticsRouter);
+
+// (/api/v1/ai) CaterPro Assistant AI চ্যাটবট মডিউলের রাউট
+router.use("/ai", aiRouter);
 
 // আপলোড এর রাউট
 router.use("/upload", uploadRouter);
