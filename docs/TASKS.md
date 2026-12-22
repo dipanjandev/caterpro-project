@@ -82,9 +82,9 @@
 - [x] `GET /api/v1/reviews/testimonials` (Public home page testimonials)
 
 ### Analytics Aggregations (`/api/v1/analytics`)
-- [ ] `GET /api/v1/analytics/customer` (Customer dashboard stats via MongoDB Aggregation)
-- [ ] `GET /api/v1/analytics/manager` (Revenue, monthly chart, status distribution, popular packages, awaiting payment)
-- [ ] `GET /api/v1/analytics/admin` (Platform-wide totals, revenue & booking analytics)
+- [x] `GET /api/v1/analytics/customer` (Customer dashboard stats via MongoDB Aggregation — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/analytics/manager` (Revenue, monthly chart, status distribution, popular packages, awaiting payment — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/analytics/admin` (Platform-wide totals, revenue & booking analytics — *auth/RBAC pending security pass*)
 
 ## Milestone 5: AI Catering Assistant (Final Phase)
 - [ ] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in active MongoDB packages
@@ -105,14 +105,14 @@
 - [ ] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
-- [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
+- [x] Dashboard overview (`/dashboard/customer`) *(KPI cards, awaiting payment banner, upcoming & recent bookings via `/api/v1/analytics/customer`)*
 - [x] My bookings list (`/dashboard/customer/bookings`) *(list, search, filter, pagination & cancel Pending done; auth/RBAC pending security pass)*
 - [x] Booking progress tracker (`/dashboard/customer/progress`) *(dedicated 5-step progress route; `Browse Packages` removed in favor of public `/packages`)*
 - [x] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details, cancel, Stripe payment flow & review submission done)*
 - [x] Profile page (`/dashboard/customer/profile`) *(view/edit done; `verifyAuth` pending security pass)*
 
 ### Manager Dashboard (`/dashboard/manager`)
-- [ ] Dashboard overview with charts (`/dashboard/manager`) *(placeholder route ready)*
+- [x] Dashboard overview with charts (`/dashboard/manager`) *(KPI cards, 6M/12M revenue area chart, status bar chart, popular packages & awaiting payment via `/api/v1/analytics/manager`)*
 - [x] Packages & embedded menu management (`/dashboard/manager/packages`) *(list, create, edit, availability toggle & soft-archive done; auth/RBAC pending security pass)*
 - [x] Booking requests accept/reject (`/dashboard/manager/bookings`) *(pending requests, accept/reject & inactive lock done; auth/RBAC pending security pass)*
 - [x] Event progress transitions (`/dashboard/manager/events`) *(Confirmed -> Preparation -> In Progress -> Completed & inactive lock done; auth/RBAC pending security pass)*
@@ -120,7 +120,7 @@
 - [x] Business profile page (`/dashboard/manager/profile`) *(personal/business edit & inactive-manager lock done; `verifyAuth` pending security pass)*
 
 ### Admin Dashboard (`/dashboard/admin`)
-- [ ] Dashboard overview with charts (`/dashboard/admin`) *(placeholder route ready)*
+- [x] Dashboard overview with charts (`/dashboard/admin`) *(platform KPIs, 6M/12M revenue & booking trends, status bar chart, top packages, flagged alert & shortcuts via `/api/v1/analytics/admin`)*
 - [x] Managers management (`/dashboard/admin/managers`) *(list, search, promote customer to manager & activate/deactivate done; auth/RBAC pending security pass)*
 - [x] Customers management (`/dashboard/admin/customers`) *(list, search & activate/deactivate done; auth/RBAC pending security pass)*
 - [x] Packages moderation & featured toggle (`/dashboard/admin/packages`) *(list, filters, pagination, featured/availability toggle & soft-archive done; auth/RBAC pending security pass)*
