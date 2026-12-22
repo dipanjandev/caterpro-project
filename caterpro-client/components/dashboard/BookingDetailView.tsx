@@ -29,6 +29,7 @@ import {
   formatEventDate,
   PaymentStatusBadge,
 } from "@/components/bookings/BookingStatusBadge"
+import { BookingReviewCard } from "@/components/reviews/BookingReviewCard"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -450,6 +451,14 @@ export function BookingDetailView({ bookingId }: { bookingId: string }) {
               )}
             </CardContent>
           </Card>
+          {/* ইভেন্ট Completed হলে রিভিউ দেওয়ার ফর্ম */}
+          {booking.bookingStatus === "Completed" && (
+            <BookingReviewCard
+              bookingId={booking._id}
+              bookingCustomerId={booking.customerId._id}
+              packageName={booking.packageSnapshot.name}
+            />
+          )}
         </div>
 
         {/* ডান কলাম: পেমেন্ট ও ক্যাটারার সারসংক্ষেপ */}

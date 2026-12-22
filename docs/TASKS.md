@@ -99,16 +99,16 @@
 - [ ] Not Found (`404`) and Unauthorized pages
 
 ### Public Pages
-- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero section done; remaining sections pending)*
+- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero & Testimonials sections done; remaining sections pending)*
 - [x] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
-- [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(booking form done; manager info & reviews pending upcoming modules)*
+- [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(booking form & reviews done; manager info pending)*
 - [ ] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
 - [ ] Dashboard overview (`/dashboard/customer`) *(placeholder route ready)*
 - [x] My bookings list (`/dashboard/customer/bookings`) *(list, search, filter, pagination & cancel Pending done; auth/RBAC pending security pass)*
 - [x] Booking progress tracker (`/dashboard/customer/progress`) *(dedicated 5-step progress route; `Browse Packages` removed in favor of public `/packages`)*
-- [ ] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details, cancel & Stripe payment flow done; review pending)*
+- [x] Booking details, cancel, payment & review (`/dashboard/customer/bookings/[id]`) *(details, cancel, Stripe payment flow & review submission done)*
 - [x] Profile page (`/dashboard/customer/profile`) *(view/edit done; `verifyAuth` pending security pass)*
 
 ### Manager Dashboard (`/dashboard/manager`)

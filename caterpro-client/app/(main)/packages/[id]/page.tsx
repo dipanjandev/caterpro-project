@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { PackageBookingForm } from "@/components/packages/PackageBookingForm"
+import { PackageReviewsSection } from "@/components/reviews/PackageReviewsSection"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -376,6 +377,8 @@ export default async function PackageDetailsPage({
               </CardContent>
             </Card>
           )}
+          {/* ভেরিফায়েড কাস্টমার রিভিউ ও গড় রেটিং সেকশন */}
+          <PackageReviewsSection packageId={pkg._id} />
         </div>
 
         {/* ডান পাশের স্টিকি প্রাইস ও বুকিং সারসংক্ষেপ কার্ড */}
