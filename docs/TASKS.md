@@ -76,10 +76,10 @@
 - [x] `GET /api/v1/payments/:id` (Payer / recipient / Admin single transaction details — *auth/RBAC & ownership check pending security pass*)
 
 ### Reviews & Testimonials (`/api/v1/reviews`)
-- [ ] Create `Review` Mongoose model
-- [ ] `POST /api/v1/reviews` (Customer submit 1–5 rating after `Completed` event; 1 review per booking)
-- [ ] `GET /api/v1/reviews/package/:packageId` (Public package reviews & ratings)
-- [ ] `GET /api/v1/reviews/testimonials` (Public home page testimonials)
+- [x] Create `Review` Mongoose model
+- [x] `POST /api/v1/reviews` (Customer submit 1–5 rating after `Completed` event; 1 review per booking — *auth/RBAC & `req.user.id` pending security pass*)
+- [x] `GET /api/v1/reviews/package/:packageId` (Public package reviews & ratings)
+- [x] `GET /api/v1/reviews/testimonials` (Public home page testimonials)
 
 ### Analytics Aggregations (`/api/v1/analytics`)
 - [ ] `GET /api/v1/analytics/customer` (Customer dashboard stats via MongoDB Aggregation)

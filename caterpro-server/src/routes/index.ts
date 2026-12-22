@@ -6,6 +6,7 @@ import { packageRouter } from "../modules/package/package.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
 import { userRouter } from "../modules/user/user.route.js";
 import { paymentRouter } from "../modules/payment/payment.route.js";
+import { reviewRouter } from "../modules/review/review.route.js";
 
 // সব /api/v1 মডিউল রাউট এক জায়গায় যুক্ত করার জন্য সেন্ট্রাল রাউটার
 const router: Router = Router();
@@ -27,6 +28,9 @@ router.use("/bookings", bookingRouter);
 
 // (/api/v1/payments) Stripe পেমেন্ট মডিউলের সব রাউট
 router.use("/payments", paymentRouter);
+
+// (/api/v1/reviews) রিভিউ ও টেস্টিমোনিয়াল মডিউলের সব রাউট
+router.use("/reviews", reviewRouter);
 
 // আপলোড এর রাউট
 router.use("/upload", uploadRouter);
