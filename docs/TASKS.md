@@ -88,12 +88,12 @@
 
 ## Milestone 5: AI Catering Assistant (Final Phase)
 - [x] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in active MongoDB packages *(logged-in user booking/payment lookup pending `verifyAuth` Security Pass)*
-- [x] Build floating CaterPro Assistant UI widget with loading states and error handling *(mounted in root `app/layout.tsx` for public pages & dashboards)*
+- [x] Build floating CaterPro Assistant UI widget with loading states and error handling *(mounted in `app/dashboard/layout.tsx` for all dashboard roles only)*
 
 ## Milestone 6: Frontend Pages, Dashboards & Polish
 ### Shared Layout & Auth Pages
 - [x] Responsive Navbar (logo, links, auth/profile dropdown, Dashboard link, Logout, mobile `Sheet` menu)
-- [ ] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
+- [x] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
 - [x] Login page (`/login`) and Register page (`/register`)
 - [x] Shared Dashboard layout shell (`DashboardShell.tsx`) with role-based sidebar (`DashboardSidebarNav.tsx`) and `/dashboard/{customer,manager,admin}` placeholder routes
 - [ ] Not Found (`404`) and Unauthorized pages

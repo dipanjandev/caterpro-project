@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { Inter, Playfair_Display } from "next/font/google"
 
-import { CaterProAssistant } from "@/components/ai/CaterProAssistant"
 import "./globals.css"
 import { cn } from "@/lib/utils"
 
@@ -37,7 +36,6 @@ export default function RootLayout({
     <html lang="en" className={cn(inter.variable, playfairDisplay.variable)}>
       <body className="min-h-screen bg-background font-sans text-foreground">
         {children}
-        <CaterProAssistant />
       </body>
     </html>
   )
