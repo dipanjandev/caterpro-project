@@ -96,7 +96,7 @@
 - [x] Footer (quick links, contact, social links with new **X** logo, copyright, Newsletter subscription UI)
 - [x] Login page (`/login`) and Register page (`/register`)
 - [x] Shared Dashboard layout shell (`DashboardShell.tsx`) with role-based sidebar (`DashboardSidebarNav.tsx`) and `/dashboard/{customer,manager,admin}` placeholder routes
-- [ ] Not Found (`404`) and Unauthorized pages
+- [x] Not Found (`404`) and Unauthorized pages
 
 ### Public Pages
 - [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero & Testimonials sections done; remaining sections pending)*
