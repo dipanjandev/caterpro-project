@@ -102,7 +102,7 @@
 - [x] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA
 - [x] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
 - [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(booking form, reviews & safe manager info done)*
-- [ ] About page and Contact page
+- [x] About page and Contact page
 
 ### Customer Dashboard (`/dashboard/customer`)
 - [x] Dashboard overview (`/dashboard/customer`) *(KPI cards, awaiting payment banner, upcoming & recent bookings via `/api/v1/analytics/customer`)*
