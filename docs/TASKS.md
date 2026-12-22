@@ -87,8 +87,8 @@
 - [x] `GET /api/v1/analytics/admin` (Platform-wide totals, revenue & booking analytics — *auth/RBAC pending security pass*)
 
 ## Milestone 5: AI Catering Assistant (Final Phase)
-- [ ] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in active MongoDB packages
-- [ ] Build floating CaterPro Assistant UI widget with loading states and error handling
+- [x] Build `POST /api/v1/ai/chat` using `@google/genai` grounded strictly in active MongoDB packages *(logged-in user booking/payment lookup pending `verifyAuth` Security Pass)*
+- [x] Build floating CaterPro Assistant UI widget with loading states and error handling *(mounted in root `app/layout.tsx` for public pages & dashboards)*
 
 ## Milestone 6: Frontend Pages, Dashboards & Polish
 ### Shared Layout & Auth Pages
