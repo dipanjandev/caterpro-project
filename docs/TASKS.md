@@ -99,7 +99,7 @@
 - [x] Not Found (`404`) and Unauthorized pages
 
 ### Public Pages
-- [ ] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA *(Hero & Testimonials sections done; remaining sections pending)*
+- [x] Home Page (with Framer Motion): Hero with CTAs, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro?, Testimonials, Catering Partner CTA
 - [x] All Packages page (`/packages`) with search, filter, sort, pagination, and equal-height card grid
 - [x] Package Details page (`/packages/[id]`) with embedded `menuItems` *(booking form & reviews done; manager info pending)*
 - [ ] About page and Contact page
