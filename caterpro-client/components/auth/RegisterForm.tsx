@@ -14,7 +14,6 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
-  Info,
   Loader2,
   Lock,
   Mail,
@@ -132,9 +131,9 @@ export function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
   const [errors, setErrors] = useState<RegisterFormErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -191,7 +190,6 @@ export function RegisterForm() {
   // ফর্ম সাবমিট হলে ভ্যালিডেশন শেষে BetterAuth-এ রেজিস্ট্রেশন রিকোয়েস্ট পাঠানো হচ্ছে
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setNotice(null)
     setServerError(null)
 
     const validationErrors = validateRegisterFields(
@@ -266,14 +264,34 @@ export function RegisterForm() {
     }
   }
 
-  // গুগল সাইন-আপ বাটনে ক্লিক করলে Google OAuth কনফিগার না হওয়া পর্যন্ত তথ্যমূলক বার্তা দেখানো হচ্ছে
-  const handleGoogleSignUp = () => {
+  /**
+   * BetterAuth-এর মাধ্যমে Google OAuth সাইন-আপ/সাইন-ইন শুরু করে।
+   * নতুন অ্যাকাউন্ট তৈরি হলেও সার্ভারের নিয়মে role সবসময় "customer" হিসেবে সেট হয়।
+   */
+  const handleGoogleSignUp = async () => {
+    if (isSubmitting || isGoogleSubmitting) return
     setErrors({})
     setServerError(null)
-    // BetterAuth-এ Google OAuth চালু হলে এখানে `authClient.signIn.social({ provider: "google" })` বসবে
-    setNotice(
-      "Google sign-up will be enabled once Google OAuth credentials are configured on the server."
-    )
+    setIsGoogleSubmitting(true)
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/`,
+      })
+
+      if (error) {
+        setServerError(
+          error.message || "Google sign-up could not be started. Please try again."
+        )
+        setIsGoogleSubmitting(false)
+      }
+    } catch {
+      setServerError(
+        "Unable to reach the server. Please make sure the backend is running."
+      )
+      setIsGoogleSubmitting(false)
+    }
   }
 
   return (
@@ -286,17 +304,6 @@ export function RegisterForm() {
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{serverError}</span>
-        </div>
-      )}
-
-      {/* এখনো যুক্ত না হওয়া ফিচার (যেমন Google OAuth) সম্পর্কে তথ্যমূলক বার্তা */}
-      {notice && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900"
-        >
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-700" />
-          <span>{notice}</span>
         </div>
       )}
 
@@ -574,7 +581,7 @@ export function RegisterForm() {
       {/* মূল অ্যাকাউন্ট তৈরি বাটন */}
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || isGoogleSubmitting}
         className="mt-1 h-10 w-full bg-primary text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary-hover"
       >
         {isSubmitting ? (
@@ -600,13 +607,23 @@ export function RegisterForm() {
       <Button
         type="button"
         variant="outline"
+        disabled={isSubmitting || isGoogleSubmitting}
         onClick={handleGoogleSignUp}
         className={cn(
           "h-10 w-full gap-2.5 border-border bg-card text-sm font-medium text-foreground shadow-xs hover:bg-secondary"
         )}
       >
-        <GoogleIcon />
-        Continue with Google
+        {isGoogleSubmitting ? (
+          <>
+            <Loader2 className="size-4 animate-spin" />
+            Redirecting to Google...
+          </>
+        ) : (
+          <>
+            <GoogleIcon />
+            Continue with Google
+          </>
+        )}
       </Button>
 
       {/* আগের অ্যাকাউন্ট থাকলে লগইন পেজে যাওয়ার লিংক */}

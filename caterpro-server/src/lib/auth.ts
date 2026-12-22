@@ -22,6 +22,18 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  // Google Client ID ও Secret দুটিই .env-এ থাকলে Google OAuth চালু হয়
+  // (নতুন Google ইউজারের role ও isActive নিচের additionalFields অনুযায়ী সার্ভার থেকে অটো সেট হয়)
+  ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? {
+        socialProviders: {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+          },
+        },
+      }
+    : {}),
   user: {
     additionalFields: {
       role: {

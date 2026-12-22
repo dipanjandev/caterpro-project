@@ -31,6 +31,9 @@ const envSchema = z.object({
     .min(32, { message: "BETTER_AUTH_SECRET must be at least 32 characters" }),
   BETTER_AUTH_URL: z.string().trim().url().default("http://localhost:5000"),
 
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+
   IMGBB_API_KEY: z.string().trim().min(1).optional(),
 
   STRIPE_SECRET_KEY: z

@@ -3,7 +3,7 @@
 import { type SubmitEvent, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, Eye, EyeOff, Info, Loader2, Lock, Mail } from "lucide-react"
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -78,14 +78,13 @@ export function LoginForm() {
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
   const [errors, setErrors] = useState<LoginFormErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   // ফর্ম সাবমিট হলে ক্লায়েন্ট-সাইড ভ্যালিডেশন শেষে BetterAuth দিয়ে সাইন-ইন করা হচ্ছে
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setNotice(null)
     setServerError(null)
 
     const validationErrors = validateLoginFields(email, password)
@@ -122,14 +121,34 @@ export function LoginForm() {
     }
   }
 
-  // গুগল লগইন বাটনে ক্লিক করলে Google OAuth কনফিগার না হওয়া পর্যন্ত তথ্যমূলক বার্তা দেখানো হচ্ছে
-  const handleGoogleSignIn = () => {
+  /**
+   * BetterAuth-এর মাধ্যমে Google OAuth সাইন-ইন শুরু করে।
+   * সেশন সেট হওয়ার পর ফ্রন্টএন্ডের মূল URL-এ (`window.location.origin`) ফিরিয়ে আনে।
+   */
+  const handleGoogleSignIn = async () => {
+    if (isSubmitting || isGoogleSubmitting) return
     setErrors({})
     setServerError(null)
-    // BetterAuth-এ Google OAuth চালু হলে এখানে `authClient.signIn.social({ provider: "google" })` বসবে
-    setNotice(
-      "Google sign-in will be enabled once Google OAuth credentials are configured on the server."
-    )
+    setIsGoogleSubmitting(true)
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/`,
+      })
+
+      if (error) {
+        setServerError(
+          error.message || "Google sign-in could not be started. Please try again."
+        )
+        setIsGoogleSubmitting(false)
+      }
+    } catch {
+      setServerError(
+        "Unable to reach the server. Please make sure the backend is running."
+      )
+      setIsGoogleSubmitting(false)
+    }
   }
 
   return (
@@ -142,17 +161,6 @@ export function LoginForm() {
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{serverError}</span>
-        </div>
-      )}
-
-      {/* এখনো যুক্ত না হওয়া ফিচার (যেমন Google OAuth) সম্পর্কে তথ্যমূলক বার্তা */}
-      {notice && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900"
-        >
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-700" />
-          <span>{notice}</span>
         </div>
       )}
 
@@ -251,7 +259,7 @@ export function LoginForm() {
       {/* মূল সাইন-ইন বাটন */}
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || isGoogleSubmitting}
         className="mt-1 h-10 w-full bg-primary text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary-hover"
       >
         {isSubmitting ? (
@@ -277,13 +285,23 @@ export function LoginForm() {
       <Button
         type="button"
         variant="outline"
+        disabled={isSubmitting || isGoogleSubmitting}
         onClick={handleGoogleSignIn}
         className={cn(
           "h-10 w-full gap-2.5 border-border bg-card text-sm font-medium text-foreground shadow-xs hover:bg-secondary"
         )}
       >
-        <GoogleIcon />
-        Continue with Google
+        {isGoogleSubmitting ? (
+          <>
+            <Loader2 className="size-4 animate-spin" />
+            Redirecting to Google...
+          </>
+        ) : (
+          <>
+            <GoogleIcon />
+            Continue with Google
+          </>
+        )}
       </Button>
 
       {/* নতুন অ্যাকাউন্ট তৈরির লিংক */}

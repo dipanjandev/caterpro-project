@@ -22,7 +22,7 @@
 
 ### Authentication & RBAC
 - [x] Integrate BetterAuth with MongoDB adapter (`/api/auth/...`)
-- [ ] Configure Google social login in BetterAuth
+- [x] Configure Google social login in BetterAuth
 - [x] Enable BetterAuth JWT plugin (JWKS endpoint)
 - [ ] Implement `verifyAuth` middleware on Express (verifying JWT via JWKS using `jose`)
 - [ ] Implement reusable `requireRole(allowedRoles)` middleware on Express
