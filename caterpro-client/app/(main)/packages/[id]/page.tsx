@@ -8,7 +8,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   Info,
+  MapPin,
+  ShieldCheck,
   Sparkles,
+  Store,
   Users,
   UtensilsCrossed,
 } from "lucide-react"
@@ -206,6 +209,15 @@ export default async function PackageDetailsPage({
   ).toLocaleString("en-US")
   const menuCount = pkg.menuItems.length
   const groupedMenus = groupMenuItemsByCategory(pkg.menuItems)
+  const manager = pkg.manager
+  // ম্যানেজারের বিজনেস ছবি থাকলে সেটি, না হলে প্রোফাইল ছবি (শুধু নিরাপদ https:// URL)
+  const managerDisplayImage =
+    manager?.businessImage?.startsWith("https://")
+      ? manager.businessImage
+      : manager?.image?.startsWith("https://")
+        ? manager.image
+        : null
+  const managerHeading = manager?.businessName?.trim() || manager?.name || ""
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
@@ -374,6 +386,79 @@ export default async function PackageDetailsPage({
                 <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
                   {pkg.additionalInfo}
                 </p>
+              </CardContent>
+            </Card>
+          )}
+          {/* ক্যাটারিং ম্যানেজার / পার্টনার পরিচিতি (শুধু নিরাপদ পাবলিক তথ্য) */}
+          {manager && (
+            <Card className="rounded-xl bg-card py-0 shadow-sm ring-1 ring-border">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border px-6 py-4">
+                <div className="flex items-center gap-2">
+                  <Store className="size-5 text-primary" aria-hidden="true" />
+                  <CardTitle className="font-heading text-xl font-semibold text-foreground">
+                    Catered By
+                  </CardTitle>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  Active Partner
+                </span>
+              </CardHeader>
+
+              <CardContent className="px-6 py-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                  {managerDisplayImage ? (
+                    <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border">
+                      <Image
+                        src={managerDisplayImage}
+                        alt={managerHeading}
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-accent text-primary ring-1 ring-primary/15">
+                      <Store
+                        className="size-7"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="space-y-0.5">
+                      <h3 className="font-heading text-lg font-semibold text-foreground">
+                        {managerHeading}
+                      </h3>
+                      {manager.businessName?.trim() && (
+                        <p className="text-xs text-muted-foreground">
+                          Managed by{" "}
+                          <span className="font-medium text-foreground">
+                            {manager.name}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+
+                    {manager.businessDescription?.trim() && (
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        {manager.businessDescription}
+                      </p>
+                    )}
+
+                    {manager.address?.trim() && (
+                      <p className="inline-flex items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+                        <MapPin
+                          className="size-3.5 shrink-0 text-gold"
+                          aria-hidden="true"
+                        />
+                        <span>{manager.address}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           )}

@@ -4,6 +4,7 @@ import { type IPackage } from "./package.model.js";
 import {
   type DeletePackageResult,
   type IPopulatedPackage,
+  type IPublicPackageDetail,
   packageService,
 } from "./package.service.js";
 import {
@@ -117,7 +118,7 @@ export async function getAllPackagesForAdmin(
  */
 export async function getPublicPackageById(
   req: Request,
-  res: Response<ApiSuccessResponse<IPopulatedPackage>>,
+  res: Response<ApiSuccessResponse<IPublicPackageDetail>>,
   next: NextFunction,
 ): Promise<void> {
   try {

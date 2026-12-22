@@ -22,10 +22,32 @@ export interface PopulatedCategorySummary {
 }
 
 /**
+ * পাবলিক প্যাকেজ ডিটেইলস রেসপন্সে দেখানোর জন্য ম্যানেজারের নিরাপদ তথ্য।
+ * প্রাইভেসি বজায় রাখতে এখানে email বা phone কখনোই যুক্ত করা হয় না।
+ */
+export interface PublicPackageManager {
+  _id: Types.ObjectId;
+  name: string;
+  image?: string;
+  businessName?: string;
+  businessDescription?: string;
+  businessImage?: string;
+  address?: string;
+}
+
+/**
  * পাবলিক API থেকে রিটার্ন হওয়া প্যাকেজের টাইপ (categoryId অবজেক্ট হিসেবে populate করা)।
  */
 export type IPopulatedPackage = Omit<IPackage, "categoryId"> & {
   categoryId: PopulatedCategorySummary;
+};
+
+/**
+ * GET /api/v1/packages/:id থেকে রিটার্ন হওয়া বিস্তারিত প্যাকেজ টাইপ।
+ * managerId আগের মতোই ID থাকে এবং আলাদা manager অবজেক্টে নিরাপদ পাবলিক তথ্য যায়।
+ */
+export type IPublicPackageDetail = IPopulatedPackage & {
+  manager: PublicPackageManager;
 };
 
 /**
@@ -273,11 +295,11 @@ async function getAllPackagesForAdmin(
 }
 
 /**
- * আইডি অনুযায়ী একটি পাবলিক ক্যাটারিং প্যাকেজের বিস্তারিত তথ্য রিটার্ন করে।
+ * আইডি অনুযায়ী একটি পাবলিক ক্যাটারিং প্যাকেজের বিস্তারিত তথ্য ও ম্যানেজারের নিরাপদ পাবলিক প্রোফাইল রিটার্ন করে।
  * প্যাকেজ না থাকলে, আর্কাইভড/অনুপলব্ধ হলে বা এর ম্যানেজার inactive/non-manager হলে 404 এরর দেয়।
  */
-async function getPublicPackageById(id: string): Promise<IPopulatedPackage> {
-  // TODO: সিকিউরিটি ধাপে owner manager/admin-এর জন্য আর্কাইভড ভিউ এবং manager info ও reviews যুক্ত হবে।
+async function getPublicPackageById(id: string): Promise<IPublicPackageDetail> {
+  // TODO: সিকিউরিটি ধাপে owner manager/admin-এর জন্য আর্কাইভড ভিউ যুক্ত হবে।
   const packageDoc = await Package.findOne({
     _id: new Types.ObjectId(id),
     isArchived: false,
@@ -290,17 +312,26 @@ async function getPublicPackageById(id: string): Promise<IPopulatedPackage> {
     throw new AppError(404, "Package not found.");
   }
 
-  const isManagerActive = await User.exists({
+  // এক কুয়েরিতেই ম্যানেজার অ্যাক্টিভ কি না যাচাই ও নিরাপদ পাবলিক ফিল্ড সংগ্রহ করা হচ্ছে
+  // (প্রাইভেসির জন্য email বা phone সিলেক্ট করা হয় না)
+  const managerDoc = await User.findOne({
     _id: packageDoc.managerId,
     role: "manager",
     isActive: true,
-  });
+  })
+    .select(
+      "_id name image businessName businessDescription businessImage address",
+    )
+    .lean<PublicPackageManager | null>();
 
-  if (!isManagerActive) {
+  if (!managerDoc) {
     throw new AppError(404, "Package not found.");
   }
 
-  return packageDoc;
+  return {
+    ...packageDoc,
+    manager: managerDoc,
+  };
 }
 
 /**

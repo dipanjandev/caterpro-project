@@ -41,12 +41,27 @@ export interface PopulatedCategory {
 export type PackageSortOption = "price_asc" | "price_desc"
 
 /**
+ * GET /api/v1/packages/:id রেসপন্সে প্রাপ্ত ম্যানেজারের নিরাপদ পাবলিক প্রোফাইল তথ্য।
+ * প্রাইভেসি রক্ষায় এখানে email বা phone কখনো থাকে না।
+ */
+export interface PublicPackageManager {
+  _id: string
+  name: string
+  image?: string
+  businessName?: string
+  businessDescription?: string
+  businessImage?: string
+  address?: string
+}
+
+/**
  * GET /api/v1/packages এবং GET /api/v1/packages/:id থেকে প্রাপ্ত ক্যাটারিং প্যাকেজের পূর্ণ টাইপ।
  * MongoDB-এর ObjectId ও Date মানগুলো JSON রেসপন্সে string হিসেবে আসে।
  */
 export interface CateringPackage {
   _id: string
   managerId: string
+  manager?: PublicPackageManager
   categoryId: PopulatedCategory
   name: string
   description: string

@@ -61,7 +61,7 @@ const packageSchema = new Schema<IPackage>(
   {
     managerId: {
       type: Schema.Types.ObjectId,
-      ref: "users",
+      ref: "User",
       required: [true, "Manager ID is required."],
       index: true,
     },
