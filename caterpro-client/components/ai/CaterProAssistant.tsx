@@ -25,6 +25,7 @@ import {
 
 import { formatBdtAmount } from "@/components/bookings/BookingStatusBadge"
 import { Button } from "@/components/ui/button"
+import { authFetch } from "@/lib/api-auth"
 import { cn } from "@/lib/utils"
 import type {
   AiChatRequestPayload,
@@ -55,9 +56,9 @@ interface ChatMessage {
  * খালি চ্যাট স্ক্রিনে দ্রুত প্রশ্ন পাঠানোর সাজেশন চিপ তালিকা।
  */
 const QUICK_PROMPTS: string[] = [
+  "আমার বুকিংয়ের বর্তমান স্ট্যাটাস কী?",
+  "আমার শেষ পেমেন্টের তথ্য দেখাও",
   "১০০ জনের বিয়ের জন্য ৬০০ টাকার নিচে প্যাকেজ দেখাও",
-  "Suggest corporate catering packages",
-  "পেমেন্ট ও বুকিংয়ের নিয়ম কী?",
 ]
 
 /**
@@ -271,9 +272,9 @@ function AssistantMessageContent({ text }: { text: string }) {
 }
 
 /**
- * ফ্লোটিং CaterPro Assistant চ্যাট উইজেট:
- * পাবলিক পেজ ও ড্যাশবোর্ড—সব জায়গা থেকে ভিজিটর ও ইউজাররা `POST /api/v1/ai/chat`
- * ব্যবহার করে MongoDB-এর আসল অ্যাক্টিভ প্যাকেজ, মেনু ও প্রাইসিং জানতে পারবে।
+ * ফ্লোটিং CaterPro Assistant চ্যাট উইজেট (শুধু ড্যাশবোর্ডে দেখানো হয়):
+ * authFetch দিয়ে JWT টোকেনসহ `POST /api/v1/ai/chat` কল করে MongoDB-এর আসল
+ * অ্যাক্টিভ প্যাকেজ এবং লগইনকৃত ইউজারের নিজস্ব বুকিং ও পেমেন্ট স্ট্যাটাস জানায়।
  */
 export function CaterProAssistant() {
   const [isOpen, setIsOpen] = useState<boolean>(false)
@@ -341,7 +342,7 @@ export function CaterProAssistant() {
     setFailedPayload(null)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/ai/chat`, {
+      const response = await authFetch(`${API_BASE_URL}/api/v1/ai/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -527,8 +528,8 @@ export function CaterProAssistant() {
                       আপনাকে কীভাবে সাহায্য করতে পারি?
                     </p>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Ask about available catering packages, embedded menu
-                      items, guest minimums, or fixed per-person BDT pricing.
+                      Ask about available packages, menus, pricing, or your own
+                      booking progress and last payment status.
                     </p>
                   </div>
 
@@ -722,7 +723,7 @@ export function CaterProAssistant() {
                 </Button>
               </div>
               <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
-                Prices &amp; packages are fetched live from CaterPro database.
+                Live packages &amp; your own account status from CaterPro DB.
               </p>
             </form>
           </motion.section>

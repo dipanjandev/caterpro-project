@@ -1,8 +1,11 @@
 import { Types } from "mongoose";
 import { env } from "../../config/env.js";
 import { getGeminiClient } from "../../lib/gemini.js";
+import { type AuthenticatedUser } from "../../types/express.d.js";
 import { AppError } from "../../utils/AppError.js";
+import { Booking, type IBooking } from "../booking/booking.model.js";
 import { type IPackage, Package } from "../package/package.model.js";
+import { type IPayment, Payment } from "../payment/payment.model.js";
 import { User } from "../user/user.model.js";
 import { type ChatRequestInput } from "./ai.validation.js";
 
@@ -18,6 +21,49 @@ type GroundedPackage = Omit<IPackage, "categoryId"> & {
   _id: Types.ObjectId;
   categoryId: PopulatedCategorySummary | null;
 };
+
+/**
+ * লগইনকৃত ইউজারের নিজস্ব বুকিংয়ের সংক্ষিপ্ত ও নন-PII টাইপ।
+ */
+type UserBookingSummary = Pick<
+  IBooking,
+  | "eventType"
+  | "eventDate"
+  | "guestCount"
+  | "totalAmount"
+  | "bookingStatus"
+  | "paymentStatus"
+  | "createdAt"
+> & {
+  _id: Types.ObjectId;
+  packageSnapshot: Pick<IBooking["packageSnapshot"], "name">;
+};
+
+/**
+ * পেমেন্টের সাথে populate হওয়া নিজস্ব বুকিংয়ের সংক্ষিপ্ত টাইপ।
+ */
+interface PopulatedPaymentBookingSummary {
+  _id: Types.ObjectId;
+  eventType: string;
+  packageSnapshot: {
+    name: string;
+  };
+}
+
+/**
+ * লগইনকৃত ইউজারের নিজস্ব পেমেন্টের সংক্ষিপ্ত ও নন-PII টাইপ।
+ * কোনো Stripe session/transaction ID বা gatewayResponse এখানে নেওয়া হয় না।
+ */
+type UserPaymentSummary = Pick<
+  IPayment,
+  "amount" | "status" | "method" | "paidAt" | "createdAt"
+> & {
+  _id: Types.ObjectId;
+  bookingId: PopulatedPaymentBookingSummary | null;
+};
+
+const MAX_PERSONAL_BOOKINGS = 5;
+const MAX_PERSONAL_PAYMENTS = 3;
 
 /**
  * AI রেসপন্সের সাথে পাঠানো ক্লিকেবল রিকমেন্ডেড প্যাকেজের গঠন।
@@ -39,6 +85,17 @@ export interface RecommendedPackageCard {
 export interface AiChatResult {
   reply: string;
   recommendedPackages: RecommendedPackageCard[];
+}
+
+/**
+ * তারিখকে AI ও ইউজারের পড়ার উপযোগী YYYY-MM-DD ফরম্যাটে রূপান্তর করে।
+ */
+function formatShortDate(value: Date | undefined): string {
+  if (!value) {
+    return "N/A";
+  }
+
+  return new Date(value).toISOString().slice(0, 10);
 }
 
 /**
@@ -76,20 +133,86 @@ function formatPackagesContext(packages: GroundedPackage[]): string {
 }
 
 /**
- * AI যাতে কখনো বানানো দাম বা অপ্রাপ্য প্যাকেজ না বলে সেজন্য কঠোর System Instruction তৈরি করে।
+ * শুধু লগইনকৃত ইউজারের নিজস্ব বুকিং ও সর্বশেষ পেমেন্টের নন-PII সারাংশ তৈরি করে।
+ * এখানে কোনো email, phone, ঠিকানা, Stripe transaction ID বা অন্য ইউজারের তথ্য থাকে না।
  */
-function buildSystemInstruction(packagesContext: string): string {
+function formatPersonalContext(
+  user: AuthenticatedUser,
+  bookings: UserBookingSummary[],
+  payments: UserPaymentSummary[],
+): string {
+  const bookingLines =
+    bookings.length === 0
+      ? ["   No bookings found for this account yet."]
+      : bookings.map((booking, index) => {
+          const packageName = booking.packageSnapshot?.name ?? "Catering Package";
+          return [
+            `   ${index + 1}. Package: ${packageName}`,
+            `      - Event type: ${booking.eventType}`,
+            `      - Event date: ${formatShortDate(booking.eventDate)}`,
+            `      - Guests: ${booking.guestCount}`,
+            `      - Total amount: ৳${booking.totalAmount} BDT`,
+            `      - Booking status: ${booking.bookingStatus}`,
+            `      - Payment status: ${booking.paymentStatus}`,
+            `      - Requested on: ${formatShortDate(booking.createdAt)}`,
+          ].join("\n");
+        });
+
+  const paymentLines =
+    payments.length === 0
+      ? ["   No payment records found for this account yet."]
+      : payments.map((payment, index) => {
+          const packageName =
+            payment.bookingId?.packageSnapshot?.name ?? "Catering Package";
+          const eventType = payment.bookingId?.eventType ?? "Event";
+          const dateLabel = payment.paidAt
+            ? `Paid on: ${formatShortDate(payment.paidAt)}`
+            : `Recorded on: ${formatShortDate(payment.createdAt)}`;
+
+          return [
+            `   ${index + 1}. Package: ${packageName} (${eventType})`,
+            `      - Amount: ৳${payment.amount} BDT`,
+            `      - Method: ${payment.method}`,
+            `      - Status: ${payment.status}`,
+            `      - ${dateLabel}`,
+          ].join("\n");
+        });
+
+  return [
+    `Signed-in user: ${user.name} (role: ${user.role})`,
+    `Recent personal bookings (latest ${MAX_PERSONAL_BOOKINGS}, newest first):`,
+    ...bookingLines,
+    "",
+    `Recent personal payments (latest ${MAX_PERSONAL_PAYMENTS}, newest first):`,
+    ...paymentLines,
+  ].join("\n");
+}
+
+/**
+ * AI যাতে কখনো বানানো দাম, ভুল স্ট্যাটাস বা অন্য কারো প্রাইভেট তথ্য না বলে
+ * সেজন্য কঠোর System Instruction তৈরি করে।
+ */
+function buildSystemInstruction(
+  packagesContext: string,
+  personalContext: string,
+): string {
   return [
     "You are CaterPro Assistant, a helpful, concise catering advisor for the CaterPro platform.",
     "STRICT RULES:",
-    "1. Answer ONLY using the real available packages provided in the catalog below.",
-    "2. NEVER invent, guess, or modify package names, prices, minimum guest counts, menu items, or availability.",
+    "1. Answer package questions ONLY using the real available packages provided in the catalog below.",
+    "2. NEVER invent, guess, or modify package names, prices, minimum guest counts, menu items, availability, booking statuses, or payment records.",
     "3. Currency is BDT (৳). Every package has a fixed per-person price. Total cost = pricePerPerson × guestCount.",
     "4. CaterPro business rules: No bargaining/negotiation and no partial payments. Customers pay the full amount online via Stripe ONLY after the catering service is marked Completed.",
-    "5. If the user asks for something that does not match any package in the catalog, clearly say no exact match is currently available and suggest the closest real options from the catalog.",
-    "6. When recommending a package, always mention its exact package name from the catalog so the UI can link to it.",
-    "7. Reply in the same language the user writes in (Bengali or English). Keep replies friendly, structured, and brief.",
-    "8. If asked about private user accounts, bookings, payments, or unrelated topics, politely clarify that you can only assist with CaterPro catering packages, menus, and pricing.",
+    "5. Booking lifecycle: Pending (waiting for manager review) -> Confirmed (accepted by manager) -> Preparation -> In Progress -> Completed (ready for full Stripe payment). A booking may also be Rejected or Cancelled.",
+    "6. PERSONAL ACCOUNT DATA: You have ONLY the currently signed-in user's own recent bookings and payments below. You may answer their questions about whether the manager accepted their booking, their booking progress, and their last payment status strictly from that section.",
+    "7. STRICT PRIVACY: NEVER reveal, infer, or claim access to any other user's, customer's, manager's, or admin's personal information, bookings, payments, emails, phone numbers, transaction IDs, or platform-wide admin analytics. If asked for anyone else's data or admin data, politely refuse and state that you can only share their own booking/payment status and CaterPro catering packages.",
+    "8. If the user asks for a package that does not match any item in the catalog, clearly say no exact match is currently available and suggest the closest real options.",
+    "9. When recommending a package, always mention its exact package name from the catalog so the UI can link to it.",
+    "10. Reply in the same language the user writes in (Bengali or English). Keep replies friendly, structured, and brief.",
+    "11. For topics completely unrelated to CaterPro packages, bookings, or payments, politely explain what you can help with.",
+    "",
+    "SIGNED-IN USER'S PERSONAL DATA (Strictly scoped to this user only, live from MongoDB):",
+    personalContext,
     "",
     "AVAILABLE PACKAGES CATALOG (Live from MongoDB):",
     packagesContext,
@@ -133,20 +256,42 @@ function extractRecommendedPackages(
 
 /**
  * POST /api/v1/ai/chat সার্ভিস:
- * অ্যাক্টিভ ম্যানেজারদের আসল প্যাকেজ MongoDB থেকে এনে Gemini API-তে পাঠায়
- * এবং গ্রাউন্ডেড উত্তর ও ম্যাচ করা প্যাকেজ কার্ড রিটার্ন করে।
+ * অ্যাক্টিভ ম্যানেজারদের আসল প্যাকেজ এবং শুধু লগইনকৃত ইউজারের নিজস্ব
+ * বুকিং/পেমেন্ট সারাংশ MongoDB থেকে এনে Gemini API-তে পাঠায়।
  */
 async function chatWithAssistant(
   payload: ChatRequestInput,
+  authenticatedUser: AuthenticatedUser,
 ): Promise<AiChatResult> {
   // প্রথমে API key আছে কি না নিশ্চিত করা হচ্ছে যাতে অকারণে ডাটাবেস কুয়েরি না চলে
   const ai = getGeminiClient();
 
-  // পাবলিক প্যাকেজ ফিল্টারের মতোই শুধু অ্যাক্টিভ ম্যানেজারদের প্যাকেজ নেওয়া হচ্ছে
-  const activeManagerIds = await User.distinct("_id", {
-    role: "manager",
-    isActive: true,
-  });
+  const userObjectId = new Types.ObjectId(authenticatedUser.id);
+
+  // পাবলিক প্যাকেজ, ইউজারের নিজস্ব বুকিং ও নিজস্ব পেমেন্ট একসাথে আনা হচ্ছে
+  // প্রতিটি ব্যক্তিগত কুয়েরি কঠোরভাবে customerId: req.user.id দিয়ে সীমাবদ্ধ
+  const [activeManagerIds, userBookings, userPayments] = await Promise.all([
+    User.distinct("_id", {
+      role: "manager",
+      isActive: true,
+    }),
+    Booking.find({ customerId: userObjectId })
+      .select(
+        "packageSnapshot.name eventType eventDate guestCount totalAmount bookingStatus paymentStatus createdAt",
+      )
+      .sort({ createdAt: -1 })
+      .limit(MAX_PERSONAL_BOOKINGS)
+      .lean<UserBookingSummary[]>(),
+    Payment.find({ customerId: userObjectId })
+      .select("bookingId amount status method paidAt createdAt")
+      .populate<{ bookingId: PopulatedPaymentBookingSummary | null }>(
+        "bookingId",
+        "packageSnapshot.name eventType",
+      )
+      .sort({ paidAt: -1, createdAt: -1 })
+      .limit(MAX_PERSONAL_PAYMENTS)
+      .lean<UserPaymentSummary[]>(),
+  ]);
 
   const packages: GroundedPackage[] =
     activeManagerIds.length === 0
@@ -164,7 +309,15 @@ async function chatWithAssistant(
           .lean<GroundedPackage[]>();
 
   const packagesContext = formatPackagesContext(packages);
-  const systemInstruction = buildSystemInstruction(packagesContext);
+  const personalContext = formatPersonalContext(
+    authenticatedUser,
+    userBookings,
+    userPayments,
+  );
+  const systemInstruction = buildSystemInstruction(
+    packagesContext,
+    personalContext,
+  );
 
   // আগের চ্যাট হিস্ট্রি ও বর্তমান মেসেজ Gemini ফরম্যাটে সাজানো হচ্ছে
   const contents = [
