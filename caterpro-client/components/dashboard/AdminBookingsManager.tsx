@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
@@ -313,20 +314,25 @@ export function AdminBookingsManager() {
       const payload = await safeParseJson<Booking>(response)
 
       if (!response.ok || !payload?.success || !payload.data) {
-        setSheetError(
+        const message =
           payload?.message || "Failed to update booking moderation."
-        )
+        setSheetError(message)
+        toast.error(message)
         return
       }
 
+      const message = "Booking moderation updated successfully."
       setFeedback({
         type: "success",
-        message: "Booking moderation updated successfully.",
+        message,
       })
+      toast.success(message)
       setSelectedBooking(null)
       setReloadTick((prev) => prev + 1)
     } catch {
-      setSheetError("Could not reach the server. Please try again.")
+      const message = "Could not reach the server. Please try again."
+      setSheetError(message)
+      toast.error(message)
     } finally {
       setIsSaving(false)
     }

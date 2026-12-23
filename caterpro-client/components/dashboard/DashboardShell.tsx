@@ -1,5 +1,10 @@
+import Link from "next/link"
+import { Home } from "lucide-react"
+
+import { DashboardSidebarFooter } from "@/components/dashboard/DashboardSidebarFooter"
 import { DashboardSidebarNav } from "@/components/dashboard/DashboardSidebarNav"
 import { BrandLogo } from "@/components/layout/BrandLogo"
+import { buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
@@ -12,6 +17,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -41,8 +47,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
             <DashboardSidebarNav />
           </SidebarContent>
 
-          {/* ভবিষ্যতের ইউজার প্রোফাইল / সাইন-আউট অ্যাকশনের জন্য সংরক্ষিত খালি ফুটার */}
-          <SidebarFooter />
+          <Separator className="bg-sidebar-border" />
+
+          {/* যাচাইকৃত ইউজারের নাম/রোল ব্যাজ ও সরাসরি সাইন-আউট অ্যাকশন */}
+          <SidebarFooter className="p-0">
+            <DashboardSidebarFooter />
+          </SidebarFooter>
 
           {/* ডেস্কটপে সাইডবারের কিনারায় ক্লিক করেও ছোট-বড় করার রেল */}
           <SidebarRail />
@@ -50,15 +60,28 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
         {/* মূল ইনসেট কন্টেন্ট এরিয়া (হালকা বর্ডার ও রাউন্ডেড কোণসহ) */}
         <SidebarInset className="overflow-x-clip border border-transparent md:border-border/80">
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/80 bg-card/80 px-4 backdrop-blur md:rounded-t-xl">
-            <SidebarTrigger className="-ml-1 text-foreground" />
-            <Separator
-              orientation="vertical"
-              className="mr-1 h-4 data-[orientation=vertical]:self-center"
-            />
-            <span className="font-heading text-base font-semibold text-foreground">
-              Dashboard
-            </span>
+          <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/80 px-4 backdrop-blur md:rounded-t-xl">
+            <div className="flex items-center gap-2">
+              <SidebarTrigger className="-ml-1 text-foreground" />
+              <Separator
+                orientation="vertical"
+                className="mr-1 h-4 data-[orientation=vertical]:self-center"
+              />
+              <span className="font-heading text-base font-semibold text-foreground">
+                Dashboard
+              </span>
+            </div>
+
+            <Link
+              href="/"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8 gap-1.5 rounded-lg px-3 text-xs font-medium text-foreground hover:bg-secondary"
+              )}
+            >
+              <Home className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Back to Home</span>
+            </Link>
           </header>
 
           {/* প্রতিটি ড্যাশবোর্ড পেজের মূল কন্টেন্ট এখানে রেন্ডার হবে */}

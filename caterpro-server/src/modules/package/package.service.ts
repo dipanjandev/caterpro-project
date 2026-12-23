@@ -302,7 +302,6 @@ async function getAllPackagesForAdmin(
  * প্যাকেজ না থাকলে, আর্কাইভড/অনুপলব্ধ হলে বা এর ম্যানেজার inactive/non-manager হলে 404 এরর দেয়।
  */
 async function getPublicPackageById(id: string): Promise<IPublicPackageDetail> {
-  // TODO: সিকিউরিটি ধাপে owner manager/admin-এর জন্য আর্কাইভড ভিউ যুক্ত হবে।
   const packageDoc = await Package.findOne({
     _id: new Types.ObjectId(id),
     isArchived: false,

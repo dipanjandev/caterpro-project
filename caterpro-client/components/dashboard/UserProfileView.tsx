@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -527,19 +528,22 @@ export function UserProfileView({
         throw new Error(payload?.message ?? "Failed to update profile.")
       }
 
+      const message = "Your profile has been updated successfully."
       setProfile(payload.data)
       setIsEditing(false)
       setFormErrors({})
       setFeedback({
         type: "success",
-        text: "Your profile has been updated successfully.",
+        text: message,
       })
+      toast.success(message)
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
           : "Could not save your profile changes."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsSaving(false)
     }

@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { type SubmitEvent, useState } from "react"
 import { AlertCircle, CheckCircle2, Loader2, Star } from "lucide-react"
 
@@ -109,17 +110,20 @@ export function BookingReviewCard({
       }
 
       if (!response.ok || !payload?.success || !payload.data) {
-        setErrorMessage(
+        const message =
           payload?.message || "Could not submit your review. Please try again."
-        )
+        setErrorMessage(message)
+        toast.error(message)
         return
       }
 
       setSubmittedReview(payload.data)
+      toast.success("Thank you! Your review has been submitted.")
     } catch {
-      setErrorMessage(
+      const message =
         "Could not connect to the server. Please check your connection and try again."
-      )
+      setErrorMessage(message)
+      toast.error(message)
     } finally {
       setIsSubmitting(false)
     }

@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
@@ -284,30 +285,37 @@ export function ManagerBookingsManager({ mode }: ManagerBookingsManagerProps) {
       const payload = await safeParseJson<Booking>(response)
 
       if (!response.ok || !payload?.success) {
+        const message =
+          payload?.message || "Could not update booking decision."
         setFeedback({
           type: "error",
-          message: payload?.message || "Could not update booking decision.",
+          message,
         })
+        toast.error(message)
         return
       }
 
+      const message =
+        decision === "Confirmed"
+          ? "Booking accepted and confirmed."
+          : "Booking request rejected."
       setFeedback({
         type: "success",
-        message:
-          decision === "Confirmed"
-            ? "Booking accepted and confirmed."
-            : "Booking request rejected.",
+        message,
       })
+      toast.success(message)
       setDecisionModal(null)
       if (selectedBooking?._id === booking._id && payload.data) {
         setSelectedBooking(payload.data)
       }
       setReloadTick((prev) => prev + 1)
     } catch {
+      const message = "Could not reach the server. Please try again."
       setFeedback({
         type: "error",
-        message: "Could not reach the server. Please try again.",
+        message,
       })
+      toast.error(message)
     } finally {
       setActiveActionId(null)
     }
@@ -341,26 +349,32 @@ export function ManagerBookingsManager({ mode }: ManagerBookingsManagerProps) {
       const payload = await safeParseJson<Booking>(response)
 
       if (!response.ok || !payload?.success || !payload.data) {
+        const message = payload?.message || "Could not update event status."
         setFeedback({
           type: "error",
-          message: payload?.message || "Could not update event status.",
+          message,
         })
+        toast.error(message)
         return
       }
 
+      const message = `Event status moved to ${nextStatus}.`
       setFeedback({
         type: "success",
-        message: `Event status moved to ${nextStatus}.`,
+        message,
       })
+      toast.success(message)
       if (selectedBooking?._id === booking._id) {
         setSelectedBooking(payload.data)
       }
       setReloadTick((prev) => prev + 1)
     } catch {
+      const message = "Could not reach the server. Please try again."
       setFeedback({
         type: "error",
-        message: "Could not reach the server. Please try again.",
+        message,
       })
+      toast.error(message)
     } finally {
       setActiveActionId(null)
     }

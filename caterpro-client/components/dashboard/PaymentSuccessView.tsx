@@ -392,7 +392,8 @@ export function PaymentSuccessView({
           </h1>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
             Your full payment has been verified securely with Stripe and your
-            booking is now marked as <strong className="text-foreground">Paid</strong>.
+            booking is now marked as{" "}
+            <strong className="text-foreground">Paid</strong>.
           </p>
           <p className="mt-4 text-3xl font-bold text-gold tabular-nums">
             {formatBdtAmount(payment.amount)}
@@ -495,7 +496,7 @@ export function PaymentSuccessView({
                 className="size-4 shrink-0 text-emerald-700"
                 aria-hidden="true"
               />
-              <span>Server-side verified via Stripe Checkout API.</span>
+              Payment verified via Stripe Checkout API.
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <Link

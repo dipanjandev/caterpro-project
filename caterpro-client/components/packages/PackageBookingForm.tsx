@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Link from "next/link"
 import {
@@ -262,17 +263,20 @@ export function PackageBookingForm({
       const payload = await safeParseJson<Booking>(response)
 
       if (!response.ok || !payload?.success || !payload.data) {
-        setSubmitError(
+        const message =
           payload?.message || "Unable to submit your booking request right now."
-        )
+        setSubmitError(message)
+        toast.error(message)
         return
       }
 
       setCreatedBooking(payload.data)
+      toast.success("Booking request submitted successfully!")
     } catch {
-      setSubmitError(
+      const message =
         "Could not reach the server. Please check your connection and try again."
-      )
+      setSubmitError(message)
+      toast.error(message)
     } finally {
       setIsSubmitting(false)
     }

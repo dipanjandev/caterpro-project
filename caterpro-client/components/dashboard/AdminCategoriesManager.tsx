@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import {
   useEffect,
   useRef,
@@ -494,14 +495,16 @@ export function AdminCategoriesManager() {
         return
       }
 
+      const message = isEditing
+        ? `"${payload.data.name}" has been updated.`
+        : `"${payload.data.name}" has been created.`
       setIsSheetOpen(false)
       setEditingCategory(null)
       setFeedback({
         type: "success",
-        text: isEditing
-          ? `"${payload.data.name}" has been updated.`
-          : `"${payload.data.name}" has been created.`,
+        text: message,
       })
+      toast.success(message)
 
       handleRefresh()
     } catch {
@@ -541,12 +544,14 @@ export function AdminCategoriesManager() {
         )
       }
 
+      const message = `"${payload.data.name}" is now ${
+        payload.data.isActive ? "Active" : "Inactive"
+      }.`
       setFeedback({
         type: "success",
-        text: `"${payload.data.name}" is now ${
-          payload.data.isActive ? "Active" : "Inactive"
-        }.`,
+        text: message,
       })
+      toast.success(message)
       handleRefresh()
     } catch (error: unknown) {
       const message =
@@ -554,6 +559,7 @@ export function AdminCategoriesManager() {
           ? error.message
           : "Could not update category status."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setTogglingId(null)
     }
@@ -583,19 +589,22 @@ export function AdminCategoriesManager() {
       }
 
       const { category, deleted } = payload.data
+      const message = deleted
+        ? `"${category.name}" has been permanently deleted.`
+        : `"${category.name}" is linked to existing packages, so it was deactivated instead.`
       setDeleteTarget(null)
       setFeedback({
         type: "success",
-        text: deleted
-          ? `"${category.name}" has been permanently deleted.`
-          : `"${category.name}" is linked to existing packages, so it was deactivated instead.`,
+        text: message,
       })
+      toast.success(message)
       handleRefresh()
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Could not delete category."
       setDeleteTarget(null)
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsDeleting(false)
     }

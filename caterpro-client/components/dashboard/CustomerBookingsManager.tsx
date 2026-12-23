@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -251,24 +252,30 @@ export function CustomerBookingsManager() {
       const payload = await safeParseJson<Booking>(response)
 
       if (!response.ok || !payload?.success) {
+        const message = payload?.message || "Could not cancel this booking."
         setFeedback({
           type: "error",
-          message: payload?.message || "Could not cancel this booking.",
+          message,
         })
+        toast.error(message)
         return
       }
 
+      const message = "Booking cancelled successfully."
       setFeedback({
         type: "success",
-        message: "Booking cancelled successfully.",
+        message,
       })
+      toast.success(message)
       setCancelTarget(null)
       setReloadTick((prev) => prev + 1)
     } catch {
+      const message = "Could not reach the server. Please try again."
       setFeedback({
         type: "error",
-        message: "Could not reach the server. Please try again.",
+        message,
       })
+      toast.error(message)
     } finally {
       setIsCancelling(false)
     }

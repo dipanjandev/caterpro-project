@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import {
@@ -364,19 +365,17 @@ export function AdminPackagesManager() {
       )
 
       if (field === "isFeatured") {
-        setFeedback({
-          type: "success",
-          text: updated.isFeatured
-            ? `"${updated.name}" is now marked as featured.`
-            : `"${updated.name}" has been removed from featured packages.`,
-        })
+        const message = updated.isFeatured
+          ? `"${updated.name}" is now marked as featured.`
+          : `"${updated.name}" has been removed from featured packages.`
+        setFeedback({ type: "success", text: message })
+        toast.success(message)
       } else {
-        setFeedback({
-          type: "success",
-          text: updated.isAvailable
-            ? `"${updated.name}" is now visible to customers.`
-            : `"${updated.name}" has been hidden from customers.`,
-        })
+        const message = updated.isAvailable
+          ? `"${updated.name}" is now visible to customers.`
+          : `"${updated.name}" has been hidden from customers.`
+        setFeedback({ type: "success", text: message })
+        toast.success(message)
       }
     } catch (error: unknown) {
       const message =
@@ -384,6 +383,7 @@ export function AdminPackagesManager() {
           ? error.message
           : "Could not update package status."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setTogglingKey(null)
     }
@@ -413,13 +413,15 @@ export function AdminPackagesManager() {
       }
 
       const archivedName = archiveTarget.name
+      const message =
+        payload.message ||
+        `Package "${archivedName}" has been archived successfully.`
       setArchiveTarget(null)
       setFeedback({
         type: "success",
-        text:
-          payload.message ||
-          `Package "${archivedName}" has been archived successfully.`,
+        text: message,
       })
+      toast.success(message)
       handleRefresh()
     } catch (error: unknown) {
       const message =
@@ -427,6 +429,7 @@ export function AdminPackagesManager() {
           ? error.message
           : "Could not archive this package."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsArchiving(false)
     }

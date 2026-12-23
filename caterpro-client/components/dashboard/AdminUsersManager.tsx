@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import {
@@ -314,10 +315,12 @@ export function AdminUsersManager({
 
   // নতুন ম্যানেজার তৈরি হলে সাফল্যের বার্তা দেখায় এবং প্রথম পেজ থেকে তালিকা রিফ্রেশ করে
   function handleManagerCreated(manager: UserProfile, message: string) {
+    const text = `${message} (${manager.name} — ${manager.email})`
     setFeedback({
       type: "success",
-      text: `${message} (${manager.name} — ${manager.email})`,
+      text,
     })
+    toast.success(text)
     setSearchInput("")
     setIsLoading(true)
     setListError(null)
@@ -355,15 +358,17 @@ export function AdminUsersManager({
 
       const updatedUser = payload.data
       const actionText = updatedUser.isActive ? "activated" : "deactivated"
+      const message = `${updatedUser.name} has been ${actionText}.${
+        isManagerView && !updatedUser.isActive
+          ? " Their packages are now hidden from customers."
+          : ""
+      }`
       setStatusTarget(null)
       setFeedback({
         type: "success",
-        text: `${updatedUser.name} has been ${actionText}.${
-          isManagerView && !updatedUser.isActive
-            ? " Their packages are now hidden from customers."
-            : ""
-        }`,
+        text: message,
       })
+      toast.success(message)
 
       // স্ট্যাটাস ফিল্টার চালু থাকলে ও পেজের শেষ আইটেম সরে গেলে আগের পেজে ফিরে যায়
       const shouldStepBack =
@@ -383,6 +388,7 @@ export function AdminUsersManager({
           : "Could not update account status."
       setStatusTarget(null)
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -417,14 +423,16 @@ export function AdminUsersManager({
       }
 
       const updatedUser = payload.data
+      const message =
+        nextRole === "customer"
+          ? `${updatedUser.name} has been moved to Customer. Their packages are now hidden from customers.`
+          : `${updatedUser.name} has been promoted to Manager.`
       setRoleTarget(null)
       setFeedback({
         type: "success",
-        text:
-          nextRole === "customer"
-            ? `${updatedUser.name} has been moved to Customer. Their packages are now hidden from customers.`
-            : `${updatedUser.name} has been promoted to Manager.`,
+        text: message,
       })
+      toast.success(message)
 
       // পেজের শেষ আইটেমটি অন্য রোলে সরে গেলে আগের পেজে ফিরে যায়
       const shouldStepBack = users.length === 1 && filters.page > 1
@@ -441,6 +449,7 @@ export function AdminUsersManager({
         error instanceof Error ? error.message : "Could not update user role."
       setRoleTarget(null)
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsUpdatingRole(false)
     }

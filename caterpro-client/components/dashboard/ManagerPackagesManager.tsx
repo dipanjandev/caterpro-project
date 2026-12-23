@@ -1,6 +1,7 @@
 "use client"
 
 import { authFetch } from "@/lib/api-auth"
+import { toast } from "sonner"
 import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -377,21 +378,24 @@ export function ManagerPackagesManager() {
       }
 
       const updated = payload.data
+      const message = updated.isAvailable
+        ? `"${updated.name}" is now visible to customers.`
+        : `"${updated.name}" has been hidden from customers.`
       setPackages((prev) =>
         prev.map((item) => (item._id === updated._id ? updated : item))
       )
       setFeedback({
         type: "success",
-        text: updated.isAvailable
-          ? `"${updated.name}" is now visible to customers.`
-          : `"${updated.name}" has been hidden from customers.`,
+        text: message,
       })
+      toast.success(message)
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
           : "Could not update package status."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setTogglingId(null)
     }
@@ -421,13 +425,15 @@ export function ManagerPackagesManager() {
       }
 
       const archivedName = archiveTarget.name
+      const message =
+        payload.message ||
+        `Package "${archivedName}" has been archived successfully.`
       setArchiveTarget(null)
       setFeedback({
         type: "success",
-        text:
-          payload.message ||
-          `Package "${archivedName}" has been archived successfully.`,
+        text: message,
       })
+      toast.success(message)
       handleRefresh()
     } catch (error: unknown) {
       const message =
@@ -435,6 +441,7 @@ export function ManagerPackagesManager() {
           ? error.message
           : "Could not archive this package."
       setFeedback({ type: "error", text: message })
+      toast.error(message)
     } finally {
       setIsArchiving(false)
     }
@@ -448,10 +455,12 @@ export function ManagerPackagesManager() {
 
   // নতুন প্যাকেজ তৈরি হলে লিস্টে ফিরে এসে রিফ্রেশ করে
   function handlePackageCreated(packageName: string) {
+    const message = `Package "${packageName}" has been created successfully.`
     setFeedback({
       type: "success",
-      text: `Package "${packageName}" has been created successfully.`,
+      text: message,
     })
+    toast.success(message)
     setViewMode("list")
     setIsLoading(true)
     setFilters((prev) => ({ ...prev, page: 1 }))
@@ -460,6 +469,7 @@ export function ManagerPackagesManager() {
 
   // প্যাকেজ আপডেট হলে লিস্টে ফিরে এসে নতুন ডেটা দেখায়
   function handlePackageUpdated(updatedPackage: CateringPackage) {
+    const message = `Package "${updatedPackage.name}" has been updated successfully.`
     setPackages((prev) =>
       prev.map((item) =>
         item._id === updatedPackage._id ? updatedPackage : item
@@ -467,8 +477,9 @@ export function ManagerPackagesManager() {
     )
     setFeedback({
       type: "success",
-      text: `Package "${updatedPackage.name}" has been updated successfully.`,
+      text: message,
     })
+    toast.success(message)
     setViewMode("list")
     setEditingPackage(null)
     handleRefresh()
