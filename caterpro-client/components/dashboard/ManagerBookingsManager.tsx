@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
@@ -122,12 +123,10 @@ async function safeParseJson<T>(
  * নির্দিষ্ট ম্যানেজারের কাছে আসা বুকিং তালিকা ব্যাকএন্ড থেকে আনে।
  */
 async function requestManagerBookings(
-  managerId: string,
   filters: AppliedFilters,
   signal?: AbortSignal
 ): Promise<{ bookings: Booking[]; meta: PaginationMeta }> {
   const params = new URLSearchParams({
-    managerId,
     page: String(filters.page),
     limit: String(PAGE_LIMIT),
   })
@@ -139,7 +138,7 @@ async function requestManagerBookings(
     params.set("bookingStatus", filters.status)
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/bookings/manager?${params.toString()}`,
     {
       cache: "no-store",
@@ -214,7 +213,7 @@ export function ManagerBookingsManager({ mode }: ManagerBookingsManagerProps) {
       }
     })
 
-    requestManagerBookings(managerId, filters, controller.signal)
+    requestManagerBookings(filters, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setBookings(result.bookings)
@@ -272,7 +271,7 @@ export function ManagerBookingsManager({ mode }: ManagerBookingsManagerProps) {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/bookings/${booking._id}/decision`,
         {
           method: "PATCH",
@@ -329,7 +328,7 @@ export function ManagerBookingsManager({ mode }: ManagerBookingsManagerProps) {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/bookings/${booking._id}/status`,
         {
           method: "PATCH",

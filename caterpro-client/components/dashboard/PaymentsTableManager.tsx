@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import {
   AlertCircle,
@@ -86,7 +87,6 @@ async function requestPayments(
   role: "manager" | "admin",
   statusFilter: PaymentStatusFilter,
   page: number,
-  managerId: string | null,
   signal?: AbortSignal
 ): Promise<{ payments: PaymentRecord[]; meta: PaginationMeta }> {
   const params = new URLSearchParams({
@@ -100,14 +100,10 @@ async function requestPayments(
 
   let endpoint = `${API_BASE_URL}/api/v1/payments`
   if (role === "manager") {
-    if (!managerId) {
-      throw new Error("Manager session not found.")
-    }
-    params.set("managerId", managerId)
     endpoint = `${API_BASE_URL}/api/v1/payments/manager`
   }
 
-  const response = await fetch(`${endpoint}?${params.toString()}`, {
+  const response = await authFetch(`${endpoint}?${params.toString()}`, {
     cache: "no-store",
     credentials: "include",
     signal,
@@ -167,7 +163,7 @@ export function PaymentsTableManager({ role }: PaymentsTableManagerProps) {
       }
     })
 
-    requestPayments(role, statusFilter, page, managerId, controller.signal)
+    requestPayments(role, statusFilter, page, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setPayments(result.payments)

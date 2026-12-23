@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import {
   paymentService,
@@ -24,8 +25,12 @@ export async function initiatePayment(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = initiatePaymentSchema.parse(req.body);
-    const result = await paymentService.initiatePayment(validatedData);
+    const result = await paymentService.initiatePayment(
+      currentUser.id,
+      validatedData,
+    );
 
     res.status(201).json({
       success: true,
@@ -47,8 +52,12 @@ export async function verifyPayment(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = verifyPaymentSchema.parse(req.body);
-    const payment = await paymentService.verifyPayment(validatedData);
+    const payment = await paymentService.verifyPayment(
+      currentUser.id,
+      validatedData,
+    );
 
     res.status(200).json({
       success: true,
@@ -70,8 +79,12 @@ export async function getCustomerPayments(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = customerPaymentsQuerySchema.parse(req.query);
-    const result = await paymentService.getCustomerPayments(validatedQuery);
+    const result = await paymentService.getCustomerPayments(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,
@@ -94,8 +107,12 @@ export async function getManagerPayments(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = managerPaymentsQuerySchema.parse(req.query);
-    const result = await paymentService.getManagerPayments(validatedQuery);
+    const result = await paymentService.getManagerPayments(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,
@@ -142,8 +159,9 @@ export async function getPaymentById(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = paymentIdParamSchema.parse(req.params);
-    const payment = await paymentService.getPaymentById(id);
+    const payment = await paymentService.getPaymentById(id, currentUser);
 
     res.status(200).json({
       success: true,

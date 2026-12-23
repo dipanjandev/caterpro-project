@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
@@ -117,7 +118,7 @@ export function PaymentSuccessView({
       requestBody.transactionId = transactionId
     }
 
-    fetch(`${API_BASE_URL}/api/v1/payments/verify`, {
+    authFetch(`${API_BASE_URL}/api/v1/payments/verify`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

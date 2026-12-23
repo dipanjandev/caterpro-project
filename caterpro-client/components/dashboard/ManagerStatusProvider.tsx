@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import {
   createContext,
   useCallback,
@@ -52,8 +53,8 @@ async function requestManagerStatus(
   userId: string,
   signal?: AbortSignal
 ): Promise<UserProfile | null> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/users/me?userId=${encodeURIComponent(userId)}`,
+  const response = await authFetch(
+    `${API_BASE_URL}/api/v1/users/me`,
     {
       cache: "no-store",
       credentials: "include",

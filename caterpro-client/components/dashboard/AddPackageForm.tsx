@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import {
   useEffect,
   useRef,
@@ -514,7 +515,7 @@ export function AddPackageForm({
       setSubmitStage("saving")
 
       if (isEditMode && initialPackage) {
-        const response = await fetch(
+        const response = await authFetch(
           `${API_BASE_URL}/api/v1/packages/${initialPackage._id}`,
           {
             method: "PATCH",
@@ -537,16 +538,13 @@ export function AddPackageForm({
         )
         onSaved?.(payload.data)
       } else {
-        const response = await fetch(`${API_BASE_URL}/api/v1/packages`, {
+        const response = await authFetch(`${API_BASE_URL}/api/v1/packages`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           credentials: "include",
-          body: JSON.stringify({
-            managerId,
-            ...sharedPackageFields,
-          }),
+          body: JSON.stringify(sharedPackageFields),
         })
 
         const payload = await safeParseJson<CreatedPackageData>(response)

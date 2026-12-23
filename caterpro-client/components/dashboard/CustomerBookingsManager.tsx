@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -106,12 +107,10 @@ async function safeParseJson<T>(
  * কাস্টমারের নিজের করা বুকিং তালিকা ব্যাকএন্ড থেকে আনে।
  */
 async function requestCustomerBookings(
-  customerId: string,
   filters: AppliedFilters,
   signal?: AbortSignal
 ): Promise<{ bookings: Booking[]; meta: PaginationMeta }> {
   const params = new URLSearchParams({
-    customerId,
     page: String(filters.page),
     limit: String(PAGE_LIMIT),
   })
@@ -126,7 +125,7 @@ async function requestCustomerBookings(
     params.set("paymentStatus", filters.paymentStatus)
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/bookings/my?${params.toString()}`,
     {
       cache: "no-store",
@@ -191,7 +190,7 @@ export function CustomerBookingsManager() {
       }
     })
 
-    requestCustomerBookings(customerId, filters, controller.signal)
+    requestCustomerBookings(filters, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setBookings(result.bookings)
@@ -241,7 +240,7 @@ export function CustomerBookingsManager() {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/bookings/${cancelTarget._id}/cancel`,
         {
           method: "PATCH",

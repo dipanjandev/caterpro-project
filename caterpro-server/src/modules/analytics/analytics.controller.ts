@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import {
   type AdminAnalyticsData,
@@ -8,7 +9,6 @@ import {
 } from "./analytics.service.js";
 import {
   adminAnalyticsQuerySchema,
-  customerAnalyticsQuerySchema,
   managerAnalyticsQuerySchema,
 } from "./analytics.validation.js";
 
@@ -22,8 +22,10 @@ export async function getCustomerAnalytics(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const validatedQuery = customerAnalyticsQuerySchema.parse(req.query);
-    const analytics = await analyticsService.getCustomerAnalytics(validatedQuery);
+    const currentUser = getAuthenticatedUser(req);
+    const analytics = await analyticsService.getCustomerAnalytics(
+      currentUser.id,
+    );
 
     res.status(200).json({
       success: true,
@@ -45,8 +47,12 @@ export async function getManagerAnalytics(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = managerAnalyticsQuerySchema.parse(req.query);
-    const analytics = await analyticsService.getManagerAnalytics(validatedQuery);
+    const analytics = await analyticsService.getManagerAnalytics(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,

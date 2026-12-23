@@ -27,8 +27,6 @@ function emptyStringToUndefined(value: unknown): unknown {
  */
 export const createReviewSchema = z.object({
   bookingId: objectIdSchema,
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId রিকোয়েস্ট বডি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  customerId: objectIdSchema,
   rating: z
     .number({ error: "Rating must be a valid number." })
     .int("Rating must be a whole number.")

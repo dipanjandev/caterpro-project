@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireRole, verifyAuth } from "../../middlewares/auth.js";
 import {
   createReview,
   getPackageReviews,
@@ -9,8 +10,12 @@ import {
 const reviewRouter: Router = Router();
 
 // Completed বুকিংয়ের জন্য নতুন রিভিউ জমা দেওয়ার এন্ডপয়েন্ট
-// TODO: সিকিউরিটি ধাপে verifyAuth, requireRole(["customer", "manager"]) ও booking ownership চেক যুক্ত করতে হবে।
-reviewRouter.post("/", createReview);
+reviewRouter.post(
+  "/",
+  verifyAuth,
+  requireRole(["customer", "manager"]),
+  createReview,
+);
 
 // হোম পেজ টেস্টিমোনিয়াল (পাবলিক রুট)
 reviewRouter.get("/testimonials", getTestimonials);

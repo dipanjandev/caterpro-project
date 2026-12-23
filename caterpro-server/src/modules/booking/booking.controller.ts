@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import { bookingService, type IPopulatedBooking } from "./booking.service.js";
 import {
@@ -22,8 +23,12 @@ export async function createBooking(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = createBookingSchema.parse(req.body);
-    const createdBooking = await bookingService.createBooking(validatedData);
+    const createdBooking = await bookingService.createBooking(
+      currentUser.id,
+      validatedData,
+    );
 
     res.status(201).json({
       success: true,
@@ -45,8 +50,12 @@ export async function getCustomerBookings(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = customerBookingsQuerySchema.parse(req.query);
-    const result = await bookingService.getCustomerBookings(validatedQuery);
+    const result = await bookingService.getCustomerBookings(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,
@@ -69,8 +78,12 @@ export async function getManagerBookings(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = managerBookingsQuerySchema.parse(req.query);
-    const result = await bookingService.getManagerBookings(validatedQuery);
+    const result = await bookingService.getManagerBookings(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,
@@ -117,8 +130,9 @@ export async function getBookingById(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = bookingIdParamSchema.parse(req.params);
-    const booking = await bookingService.getBookingById(id);
+    const booking = await bookingService.getBookingById(id, currentUser);
 
     res.status(200).json({
       success: true,
@@ -140,8 +154,9 @@ export async function cancelBooking(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = bookingIdParamSchema.parse(req.params);
-    const booking = await bookingService.cancelBooking(id);
+    const booking = await bookingService.cancelBooking(id, currentUser.id);
 
     res.status(200).json({
       success: true,
@@ -163,9 +178,14 @@ export async function decideBooking(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = bookingIdParamSchema.parse(req.params);
     const validatedData = bookingDecisionSchema.parse(req.body);
-    const booking = await bookingService.decideBooking(id, validatedData);
+    const booking = await bookingService.decideBooking(
+      id,
+      validatedData,
+      currentUser.id,
+    );
 
     const message =
       validatedData.decision === "Confirmed"
@@ -192,9 +212,14 @@ export async function updateBookingStatus(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = bookingIdParamSchema.parse(req.params);
     const validatedData = updateBookingStatusSchema.parse(req.body);
-    const booking = await bookingService.updateBookingStatus(id, validatedData);
+    const booking = await bookingService.updateBookingStatus(
+      id,
+      validatedData,
+      currentUser.id,
+    );
 
     res.status(200).json({
       success: true,

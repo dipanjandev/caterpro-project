@@ -233,8 +233,18 @@ async function createManager(payload: CreateManagerInput): Promise<IUser> {
  * অ্যাডমিনের মাধ্যমে একজন ইউজারের রোল (customer / manager / admin) আপডেট করে।
  * ইউজার না পাওয়া গেলে 404 AppError দেয় এবং আপডেট করা নিরাপদ প্রোফাইল ফেরত পাঠায়।
  */
-async function updateUserRole(userId: string, role: UserRole): Promise<IUser> {
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে অ্যাডমিন যেন নিজের রোল নিজে পরিবর্তন করতে না পারে তা চেক করতে হবে।
+async function updateUserRole(
+  userId: string,
+  role: UserRole,
+  actorUserId: string,
+): Promise<IUser> {
+  if (userId === actorUserId && role !== "admin") {
+    throw new AppError(
+      403,
+      "Administrators cannot remove their own admin role.",
+    );
+  }
+
   const existingUser = await User.findById(userId)
     .select(PUBLIC_USER_PROFILE_FIELDS)
     .lean();
@@ -273,8 +283,15 @@ async function updateUserRole(userId: string, role: UserRole): Promise<IUser> {
 async function updateUserStatus(
   userId: string,
   isActive: boolean,
+  actorUserId: string,
 ): Promise<IUser> {
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে অ্যাডমিন যেন নিজের অ্যাকাউন্ট নিজে inactive করতে না পারে তা যাচাই করতে হবে।
+  if (userId === actorUserId && !isActive) {
+    throw new AppError(
+      403,
+      "Administrators cannot deactivate their own account.",
+    );
+  }
+
   const existingUser = await User.findById(userId)
     .select(PUBLIC_USER_PROFILE_FIELDS)
     .lean();

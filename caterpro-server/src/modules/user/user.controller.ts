@@ -1,11 +1,11 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import { AppError } from "../../utils/AppError.js";
 import { type IUser } from "./user.model.js";
 import { userService } from "./user.service.js";
 import {
   createManagerSchema,
-  getMeQuerySchema,
   getUsersQuerySchema,
   updateMeSchema,
   updateUserRoleSchema,
@@ -80,9 +80,8 @@ export async function getMe(
   next: NextFunction,
 ): Promise<void> {
   try {
-    // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে query-এর বদলে req.user.id ব্যবহার করা হবে।
-    const { userId } = getMeQuerySchema.parse(req.query);
-    const user = await userService.getMyProfile(userId);
+    const currentUser = getAuthenticatedUser(req);
+    const user = await userService.getMyProfile(currentUser.id);
 
     res.status(200).json({
       success: true,
@@ -112,11 +111,10 @@ export async function updateMe(
       );
     }
 
-    // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে query-এর বদলে req.user.id ব্যবহার করা হবে।
-    const { userId } = getMeQuerySchema.parse(req.query);
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = updateMeSchema.parse(req.body);
     const updatedUser = await userService.updateMyProfile(
-      userId,
+      currentUser.id,
       validatedData,
     );
 
@@ -140,9 +138,14 @@ export async function updateUserRole(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = userIdParamSchema.parse(req.params);
     const { role } = updateUserRoleSchema.parse(req.body);
-    const updatedUser = await userService.updateUserRole(id, role);
+    const updatedUser = await userService.updateUserRole(
+      id,
+      role,
+      currentUser.id,
+    );
 
     res.status(200).json({
       success: true,
@@ -164,9 +167,14 @@ export async function updateUserStatus(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = userIdParamSchema.parse(req.params);
     const { isActive } = updateUserStatusSchema.parse(req.body);
-    const updatedUser = await userService.updateUserStatus(id, isActive);
+    const updatedUser = await userService.updateUserStatus(
+      id,
+      isActive,
+      currentUser.id,
+    );
 
     res.status(200).json({
       success: true,

@@ -2,6 +2,7 @@ import { type NextFunction, type Request, type Response } from "express";
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify } from "jose";
 import { Types } from "mongoose";
 import { env } from "../config/env.js";
+import { type AuthenticatedUser } from "../types/express.d.js";
 import { User, type UserRole } from "../modules/user/user.model.js";
 import { AppError } from "../utils/AppError.js";
 
@@ -12,7 +13,9 @@ const jwks = createRemoteJWKSet(jwksUrl);
 /**
  * Authorization হেডার থেকে Bearer JWT টোকেন নিরাপদভাবে আলাদা করে।
  */
-function extractBearerToken(authorizationHeader: string | undefined): string | null {
+function extractBearerToken(
+  authorizationHeader: string | undefined,
+): string | null {
   if (!authorizationHeader) {
     return null;
   }
@@ -86,7 +89,9 @@ export async function verifyAuth(
     }
 
     if (error instanceof joseErrors.JWTExpired) {
-      next(new AppError(401, "Session token has expired. Please sign in again."));
+      next(
+        new AppError(401, "Session token has expired. Please sign in again."),
+      );
       return;
     }
 
@@ -121,10 +126,23 @@ export function requireRole(allowedRoles: readonly UserRole[]) {
     }
 
     if (!allowedRoles.includes(req.user.role)) {
-      next(new AppError(403, "You do not have permission to perform this action."));
+      next(
+        new AppError(403, "You do not have permission to perform this action."),
+      );
       return;
     }
 
     next();
   };
+}
+
+/**
+ * কন্ট্রোলার থেকে টাইপ-সেফভাবে req.user সংগ্রহ করে; না থাকলে 401 এরর থ্রো করে।
+ */
+export function getAuthenticatedUser(req: Request): AuthenticatedUser {
+  if (!req.user) {
+    throw new AppError(401, "Authentication required. Please sign in.");
+  }
+
+  return req.user;
 }

@@ -29,15 +29,6 @@ const optionalHttpsUrlSchema = z.union([
 ]);
 
 /**
- * GET ও PATCH /api/v1/users/me কুয়েরি প্যারামিটারের ভ্যালিডেশন স্কিমা।
- * আপাতত সিকিউরিটি ধাপ বাকি থাকায় userId কুয়েরি থেকে নেওয়া হচ্ছে।
- */
-export const getMeQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে userId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  userId: objectIdSchema,
-});
-
-/**
  * PATCH /api/v1/users/me বডি ভ্যালিডেশন স্কিমা।
  * শুধু নিরাপদ প্রোফাইল ও ম্যানেজার বিজনেস ফিল্ডগুলোই গ্রহণ করে; role ও isActive আলাদাভাবে ব্লক করা হয়।
  */
@@ -188,7 +179,6 @@ export const updateUserStatusSchema = z.object({
 });
 
 export type CreateManagerInput = z.infer<typeof createManagerSchema>;
-export type GetMeQueryInput = z.infer<typeof getMeQuerySchema>;
 export type GetUsersQueryInput = z.infer<typeof getUsersQuerySchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

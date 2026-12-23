@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Link from "next/link"
 import {
@@ -120,7 +121,7 @@ export function PackageBookingForm({
       }
     })
 
-    fetch(`${API_BASE_URL}/api/v1/users/me?userId=${encodeURIComponent(userId)}`, {
+    authFetch(`${API_BASE_URL}/api/v1/users/me`, {
       cache: "no-store",
       credentials: "include",
       signal: controller.signal,
@@ -232,7 +233,6 @@ export function PackageBookingForm({
     try {
       const eventDateIso = new Date(draft.eventDate).toISOString()
       const requestBody: {
-        customerId: string
         packageId: string
         eventType: string
         eventDate: string
@@ -240,7 +240,6 @@ export function PackageBookingForm({
         guestCount: number
         specialInstructions?: string
       } = {
-        customerId: userId,
         packageId,
         eventType: draft.eventType.trim(),
         eventDate: eventDateIso,
@@ -253,7 +252,7 @@ export function PackageBookingForm({
         requestBody.specialInstructions = trimmedInstructions
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/bookings`, {
+      const response = await authFetch(`${API_BASE_URL}/api/v1/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

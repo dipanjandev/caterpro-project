@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -83,7 +84,7 @@ export function BookingPaymentConfirm({
     })
 
     // আপাতত শুধুমাত্র বিদ্যমান রিড-অনলি বুকিং ডিটেইল API কল করা হচ্ছে (ব্যাকএন্ড অপরিবর্তিত)
-    fetch(`${API_BASE_URL}/api/v1/bookings/${bookingId}`, {
+    authFetch(`${API_BASE_URL}/api/v1/bookings/${bookingId}`, {
       cache: "no-store",
       credentials: "include",
       signal: controller.signal,
@@ -130,7 +131,7 @@ export function BookingPaymentConfirm({
     setInitiateError(null)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/payments/initiate`, {
+      const response = await authFetch(`${API_BASE_URL}/api/v1/payments/initiate`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
@@ -170,8 +171,8 @@ export function CustomerDashboardOverview() {
       }
     })
 
-    fetch(
-      `${API_BASE_URL}/api/v1/analytics/customer?customerId=${encodeURIComponent(customerId)}`,
+    authFetch(
+      `${API_BASE_URL}/api/v1/analytics/customer`,
       {
         cache: "no-store",
         credentials: "include",

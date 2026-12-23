@@ -75,8 +75,6 @@ const listPaymentsQueryShape = {
  * GET /api/v1/payments/my কুয়েরি ভ্যালিডেশন।
  */
 export const customerPaymentsQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  customerId: objectIdSchema,
   ...listPaymentsQueryShape,
 });
 
@@ -84,8 +82,6 @@ export const customerPaymentsQuerySchema = z.object({
  * GET /api/v1/payments/manager কুয়েরি ভ্যালিডেশন।
  */
 export const managerPaymentsQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে managerId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  managerId: objectIdSchema,
   ...listPaymentsQueryShape,
 });
 

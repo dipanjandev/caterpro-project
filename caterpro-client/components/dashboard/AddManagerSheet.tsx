@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import {
@@ -81,7 +82,7 @@ async function requestCustomerCandidates(
     params.set("search", filters.search.trim())
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/users?${params.toString()}`,
     {
       cache: "no-store",
@@ -289,7 +290,7 @@ export function AddManagerSheet({ onCreated }: AddManagerSheetProps) {
     setActionSuccess(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/users/${customer._id}/role`,
         {
           method: "PATCH",

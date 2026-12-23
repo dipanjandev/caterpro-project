@@ -1,5 +1,6 @@
 import { type SortOrder, Types } from "mongoose";
 import { type PaginationMeta } from "../../types/api.types.js";
+import { type AuthenticatedUser } from "../../types/express.d.js";
 import { AppError } from "../../utils/AppError.js";
 import { Booking } from "../booking/booking.model.js";
 import { Category } from "../category/category.model.js";
@@ -168,7 +169,10 @@ function escapeRegex(value: string): string {
  * প্রথমে নির্বাচিত ক্যাটাগরিটি অ্যাক্টিভ কি না তা যাচাই করে, এরপর সার্ভার-সাইডেই
  * isArchived এবং isFeatured ফ্ল্যাগ false হিসেবে বাধ্যতামূলকভাবে সেট করে।
  */
-async function createPackage(payload: CreatePackageInput): Promise<IPackage> {
+async function createPackage(
+  managerId: string,
+  payload: CreatePackageInput,
+): Promise<IPackage> {
   const categoryExists = await Category.exists({
     _id: payload.categoryId,
     isActive: true,
@@ -178,9 +182,8 @@ async function createPackage(payload: CreatePackageInput): Promise<IPackage> {
     throw new AppError(404, "Selected category does not exist or is inactive.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে managerId সরাসরি req.user.id থেকে পাস করা হবে।
   const createdPackage = await Package.create({
-    managerId: new Types.ObjectId(payload.managerId),
+    managerId: new Types.ObjectId(managerId),
     categoryId: new Types.ObjectId(payload.categoryId),
     name: payload.name,
     description: payload.description,
@@ -267,10 +270,10 @@ async function getPublicPackages(
  * ম্যানেজারের নিজের সব প্যাকেজের (Available, Unavailable ও Archived-সহ) তালিকা আনে।
  */
 async function getManagerPackages(
+  managerId: string,
   query: ManagerPackagesQueryInput,
 ): Promise<PackageListResult> {
-  // TODO: সিকিউরিটি ধাপে managerId কুয়েরি প্যারামের বদলে req.user.id থেকে নিতে হবে।
-  const filter = buildManageFilter(query);
+  const filter = buildManageFilter({ ...query, managerId });
   return executePaginatedPackageQuery(
     filter,
     query.sort,
@@ -341,6 +344,7 @@ async function getPublicPackageById(id: string): Promise<IPublicPackageDetail> {
 async function updatePackage(
   id: string,
   payload: UpdatePackageInput,
+  actor: AuthenticatedUser,
 ): Promise<IPopulatedPackage> {
   const packageDoc = await Package.findById(id);
 
@@ -348,8 +352,19 @@ async function updatePackage(
     throw new AppError(404, "Package not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে owner manager বা admin কি না তা যাচাই করতে হবে।
-  // TODO: সিকিউরিটি ধাপে শুধু admin-ই isFeatured পরিবর্তন করতে পারবে (manager হলে 403)।
+  // অ্যাডমিন ছাড়া অন্য কোনো ম্যানেজার অন্যের প্যাকেজ পরিবর্তন করতে পারবে না
+  if (actor.role !== "admin" && !packageDoc.managerId.equals(actor.id)) {
+    throw new AppError(403, "You can only update your own catering packages.");
+  }
+
+  // isFeatured শুধু অ্যাডমিন পরিবর্তন করতে পারবে
+  if (payload.isFeatured !== undefined && actor.role !== "admin") {
+    throw new AppError(
+      403,
+      "Only administrators can update featured status.",
+    );
+  }
+
   if (payload.categoryId !== undefined) {
     const categoryExists = await Category.exists({
       _id: payload.categoryId,
@@ -408,14 +423,21 @@ async function updatePackage(
  * এই প্যাকেজের বিপরীতে কোনো বুকিং না থাকলে সম্পূর্ণ ডিলিট (hard delete) করা হয়;
  * আর কোনো বুকিং থাকলে ঐতিহাসিক রেকর্ড সুরক্ষার জন্য soft-archive (isArchived: true ও isAvailable: false) করা হয়।
  */
-async function deletePackage(id: string): Promise<DeletePackageResult> {
+async function deletePackage(
+  id: string,
+  actor: AuthenticatedUser,
+): Promise<DeletePackageResult> {
   const packageDoc = await Package.findById(id);
 
   if (!packageDoc) {
     throw new AppError(404, "Package not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে owner manager বা admin ছাড়া অন্য কেউ ডিলিট/আর্কাইভ করতে পারবে না।
+  // অ্যাডমিন ছাড়া অন্য কোনো ম্যানেজার অন্যের প্যাকেজ ডিলিট বা আর্কাইভ করতে পারবে না
+  if (actor.role !== "admin" && !packageDoc.managerId.equals(actor.id)) {
+    throw new AppError(403, "You can only delete your own catering packages.");
+  }
+
   const hasExistingBookings = await Booking.exists({
     packageId: packageDoc._id,
   });

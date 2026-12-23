@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
@@ -159,7 +160,7 @@ async function requestAdminBookings(
     params.set("isFlagged", "false")
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/bookings?${params.toString()}`,
     {
       cache: "no-store",
@@ -299,7 +300,7 @@ export function AdminBookingsManager() {
     }
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/bookings/${selectedBooking._id}/moderate`,
         {
           method: "PATCH",

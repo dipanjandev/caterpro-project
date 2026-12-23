@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -81,7 +82,7 @@ export function BookingDetailView({ bookingId }: { bookingId: string }) {
       }
     })
 
-    fetch(`${API_BASE_URL}/api/v1/bookings/${bookingId}`, {
+    authFetch(`${API_BASE_URL}/api/v1/bookings/${bookingId}`, {
       cache: "no-store",
       credentials: "include",
       signal: controller.signal,
@@ -127,7 +128,7 @@ export function BookingDetailView({ bookingId }: { bookingId: string }) {
     setActionMessage(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/bookings/${booking._id}/cancel`,
         {
           method: "PATCH",

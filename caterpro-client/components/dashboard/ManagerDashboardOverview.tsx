@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -118,8 +119,8 @@ export function ManagerDashboardOverview() {
       }
     })
 
-    fetch(
-      `${API_BASE_URL}/api/v1/analytics/manager?managerId=${encodeURIComponent(managerId)}&months=${months}`,
+    authFetch(
+      `${API_BASE_URL}/api/v1/analytics/manager?months=${months}`,
       {
         cache: "no-store",
         credentials: "include",

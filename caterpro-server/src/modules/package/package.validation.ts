@@ -51,8 +51,6 @@ const menuItemSchema = z.object({
  * অজানা বা সংরক্ষিত ফিল্ড (যেমন isArchived, isFeatured) Zod স্বয়ংক্রিয়ভাবে বাদ দেয়।
  */
 export const createPackageSchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth + requireRole(["manager"]) যুক্ত হলে managerId বডি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  managerId: objectIdSchema,
   categoryId: objectIdSchema,
   name: z
     .string()
@@ -227,8 +225,6 @@ const managePackagesQueryShape = {
  * GET /api/v1/packages/manage/my কুয়েরি প্যারামিটারের ভ্যালিডেশন স্কিমা।
  */
 export const managerPackagesQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে managerId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  managerId: objectIdSchema,
   ...managePackagesQueryShape,
 });
 
@@ -271,7 +267,6 @@ export const updatePackageSchema = z
       .min(1, "Minimum guest count must be at least 1.")
       .optional(),
     isAvailable: z.boolean().optional(),
-    // TODO: সিকিউরিটি ধাপে isFeatured শুধু admin-ই আপডেট করতে পারবে (manager হলে 403 দিতে হবে)।
     isFeatured: z.boolean().optional(),
     menuItems: z.array(menuItemSchema).optional(),
     additionalInfo: z

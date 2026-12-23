@@ -43,8 +43,6 @@ export const bookingIdParamSchema = z.object({
  * Zod অজানা ফিল্ডগুলো স্বয়ংক্রিয়ভাবে বাদ দিয়ে সার্ভার-সাইড হিসাব ও নিরাপত্তা নিশ্চিত করে।
  */
 export const createBookingSchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId বডি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  customerId: objectIdSchema,
   packageId: objectIdSchema,
   eventType: z
     .string()
@@ -120,8 +118,6 @@ const listBookingsQueryShape = {
  * GET /api/v1/bookings/my (Customer/Manager নিজের বুকিং লিস্ট) কুয়েরি ভ্যালিডেশন স্কিমা।
  */
 export const customerBookingsQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  customerId: objectIdSchema,
   ...listBookingsQueryShape,
 });
 
@@ -129,8 +125,6 @@ export const customerBookingsQuerySchema = z.object({
  * GET /api/v1/bookings/manager (Manager অ্যাসাইনকৃত বুকিং লিস্ট) কুয়েরি ভ্যালিডেশন স্কিমা।
  */
 export const managerBookingsQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে managerId কুয়েরি থেকে নয়, req.user.id থেকে নেওয়া হবে।
-  managerId: objectIdSchema,
   ...listBookingsQueryShape,
 });
 

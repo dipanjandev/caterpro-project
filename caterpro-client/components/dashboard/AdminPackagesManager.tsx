@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import {
@@ -131,7 +132,7 @@ async function requestAdminPackages(
     params.set("sort", filters.sort)
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/packages/manage/all?${params.toString()}`,
     {
       cache: "no-store",
@@ -342,7 +343,7 @@ export function AdminPackagesManager() {
 
     try {
       const nextValue = !pkg[field]
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/packages/${pkg._id}`,
         {
           method: "PATCH",
@@ -398,7 +399,7 @@ export function AdminPackagesManager() {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/packages/${archiveTarget._id}`,
         {
           method: "DELETE",

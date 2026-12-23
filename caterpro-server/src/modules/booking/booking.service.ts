@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import { type PaginationMeta } from "../../types/api.types.js";
+import { type AuthenticatedUser } from "../../types/express.d.js";
 import { AppError } from "../../utils/AppError.js";
 import { Package } from "../package/package.model.js";
 import { User } from "../user/user.model.js";
@@ -200,10 +201,10 @@ async function findPopulatedBookingById(
  * ন্যূনতম অতিথি সংখ্যা যাচাই করে সার্ভার-সাইডে totalAmount ও frozen packageSnapshot তৈরি করে।
  */
 async function createBooking(
+  customerId: string,
   payload: CreateBookingInput,
 ): Promise<IPopulatedBooking> {
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId রিকোয়েস্ট বডি নয়, req.user.id থেকে নেওয়া হবে।
-  const customer = await User.findById(payload.customerId)
+  const customer = await User.findById(customerId)
     .select("_id role isActive")
     .lean();
 
@@ -254,7 +255,7 @@ async function createBooking(
   }
 
   // একজন ম্যানেজার যেন নিজের প্যাকেজে নিজেই বুকিং করতে না পারে
-  if (packageDoc.managerId.toString() === payload.customerId) {
+  if (packageDoc.managerId.toString() === customerId) {
     throw new AppError(400, "You cannot book your own catering package.");
   }
 
@@ -285,7 +286,7 @@ async function createBooking(
   const totalAmount = packageDoc.pricePerPerson * payload.guestCount;
 
   const createdBooking = await Booking.create({
-    customerId: new Types.ObjectId(payload.customerId),
+    customerId: new Types.ObjectId(customerId),
     managerId: packageDoc.managerId,
     packageId: packageDoc._id,
     packageSnapshot: {
@@ -315,10 +316,10 @@ async function createBooking(
  * কাস্টমার বা ম্যানেজারের নিজের করা বুকিংগুলোর পেজিনেটেড তালিকা নিয়ে আসে।
  */
 async function getCustomerBookings(
+  customerId: string,
   query: CustomerBookingsQueryInput,
 ): Promise<BookingListResult> {
-  // TODO: সিকিউরিটি ধাপে customerId কুয়েরি প্যারামের বদলে req.user.id থেকে নেওয়া হবে।
-  const filter = buildBookingFilter(query);
+  const filter = buildBookingFilter({ ...query, customerId });
   return executePaginatedBookingQuery(filter, query.page, query.limit);
 }
 
@@ -326,10 +327,10 @@ async function getCustomerBookings(
  * নির্দিষ্ট ম্যানেজারের কাছে আসা বুকিং অনুরোধ ও ইভেন্টগুলোর পেজিনেটেড তালিকা নিয়ে আসে।
  */
 async function getManagerBookings(
+  managerId: string,
   query: ManagerBookingsQueryInput,
 ): Promise<BookingListResult> {
-  // TODO: সিকিউরিটি ধাপে managerId কুয়েরি প্যারামের বদলে req.user.id থেকে নেওয়া হবে।
-  const filter = buildBookingFilter(query);
+  const filter = buildBookingFilter({ ...query, managerId });
   return executePaginatedBookingQuery(filter, query.page, query.limit);
 }
 
@@ -346,16 +347,31 @@ async function getAllBookingsForAdmin(
 /**
  * আইডি অনুযায়ী একটি নির্দিষ্ট বুকিংয়ের বিস্তারিত তথ্য (স্ন্যাপশটসহ) রিটার্ন করে।
  */
-async function getBookingById(id: string): Promise<IPopulatedBooking> {
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে শুধু সংশ্লিষ্ট customer, manager অথবা admin দেখার অনুমতি পাবে।
-  return findPopulatedBookingById(id);
+async function getBookingById(
+  id: string,
+  actor: AuthenticatedUser,
+): Promise<IPopulatedBooking> {
+  const booking = await findPopulatedBookingById(id);
+
+  // শুধু সংশ্লিষ্ট কাস্টমার, নির্ধারিত ম্যানেজার বা অ্যাডমিন এই বুকিং দেখতে পারবে
+  const isOwnerCustomer = booking.customerId._id.toString() === actor.id;
+  const isAssignedManager = booking.managerId._id.toString() === actor.id;
+
+  if (actor.role !== "admin" && !isOwnerCustomer && !isAssignedManager) {
+    throw new AppError(403, "You do not have permission to view this booking.");
+  }
+
+  return booking;
 }
 
 /**
  * কাস্টমার বা বুকিংদাতা ম্যানেজার শুধুমাত্র Pending অবস্থায় থাকা বুকিং বাতিল করতে পারে।
  * রেস কন্ডিশন এড়াতে findOneAndUpdate শর্তে bookingStatus: "Pending" ব্যবহার করা হয়েছে।
  */
-async function cancelBooking(id: string): Promise<IPopulatedBooking> {
+async function cancelBooking(
+  id: string,
+  actorUserId: string,
+): Promise<IPopulatedBooking> {
   const existingBooking = await Booking.findById(id)
     .select("_id customerId bookingStatus")
     .lean();
@@ -364,7 +380,10 @@ async function cancelBooking(id: string): Promise<IPopulatedBooking> {
     throw new AppError(404, "Booking not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে customerId === req.user.id এবং ইউজারের isActive === true যাচাই করতে হবে।
+  if (!existingBooking.customerId.equals(actorUserId)) {
+    throw new AppError(403, "You can only cancel your own booking.");
+  }
+
   if (existingBooking.bookingStatus !== "Pending") {
     throw new AppError(
       400,
@@ -396,6 +415,7 @@ async function cancelBooking(id: string): Promise<IPopulatedBooking> {
 async function decideBooking(
   id: string,
   payload: BookingDecisionInput,
+  actorUserId: string,
 ): Promise<IPopulatedBooking> {
   const existingBooking = await Booking.findById(id)
     .select("_id managerId bookingStatus")
@@ -405,7 +425,13 @@ async function decideBooking(
     throw new AppError(404, "Booking not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth + requireRole(["manager"]) যুক্ত হলে managerId === req.user.id এবং isActive === true যাচাই করতে হবে।
+  if (!existingBooking.managerId.equals(actorUserId)) {
+    throw new AppError(
+      403,
+      "You can only accept or reject bookings assigned to you.",
+    );
+  }
+
   if (existingBooking.bookingStatus !== "Pending") {
     throw new AppError(
       400,
@@ -439,6 +465,7 @@ async function decideBooking(
 async function updateBookingStatus(
   id: string,
   payload: UpdateBookingStatusInput,
+  actorUserId: string,
 ): Promise<IPopulatedBooking> {
   const existingBooking = await Booking.findById(id)
     .select("_id managerId bookingStatus")
@@ -448,7 +475,13 @@ async function updateBookingStatus(
     throw new AppError(404, "Booking not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth + requireRole(["manager"]) যুক্ত হলে managerId === req.user.id এবং isActive === true যাচাই করতে হবে।
+  if (!existingBooking.managerId.equals(actorUserId)) {
+    throw new AppError(
+      403,
+      "You can only update progress for bookings assigned to you.",
+    );
+  }
+
   const expectedNextStatus = NEXT_PROGRESS_STATUS[existingBooking.bookingStatus];
 
   if (!expectedNextStatus) {
@@ -491,7 +524,6 @@ async function moderateBooking(
   id: string,
   payload: ModerateBookingInput,
 ): Promise<IPopulatedBooking> {
-  // TODO: সিকিউরিটি ধাপে verifyAuth এবং requireRole(["admin"]) মিডলওয়্যার যুক্ত করতে হবে।
   const existingBooking = await Booking.findById(id)
     .select("_id bookingStatus paymentStatus")
     .lean();

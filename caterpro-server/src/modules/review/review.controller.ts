@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import {
   type IPopulatedReview,
@@ -23,8 +24,12 @@ export async function createReview(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = createReviewSchema.parse(req.body);
-    const review = await reviewService.createReview(validatedData);
+    const review = await reviewService.createReview(
+      currentUser.id,
+      validatedData,
+    );
 
     res.status(201).json({
       success: true,

@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -99,7 +100,7 @@ export function AdminDashboardOverview() {
       }
     })
 
-    fetch(`${API_BASE_URL}/api/v1/analytics/admin?months=${months}`, {
+    authFetch(`${API_BASE_URL}/api/v1/analytics/admin?months=${months}`, {
       cache: "no-store",
       credentials: "include",
       signal: controller.signal,

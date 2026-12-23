@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -101,12 +102,10 @@ async function safeParseJson<T>(
  * ফিল্টার ও পেজিনেশন মানগুলো সরাসরি কুয়েরি প্যারামিটার হিসেবে পাঠানো হয়।
  */
 async function requestManagerPackages(
-  managerId: string,
   filters: AppliedFilters,
   signal?: AbortSignal
 ): Promise<{ packages: CateringPackage[]; meta: PaginationMeta }> {
   const params = new URLSearchParams({
-    managerId,
     page: String(filters.page),
     limit: String(PAGE_LIMIT),
   })
@@ -130,7 +129,7 @@ async function requestManagerPackages(
     params.set("sort", filters.sort)
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/packages/manage/my?${params.toString()}`,
     {
       cache: "no-store",
@@ -282,7 +281,7 @@ export function ManagerPackagesManager() {
 
     const controller = new AbortController()
 
-    requestManagerPackages(managerId, filters, controller.signal)
+    requestManagerPackages(filters, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setPackages(result.packages)
@@ -360,7 +359,7 @@ export function ManagerPackagesManager() {
 
     try {
       const nextAvailability = !pkg.isAvailable
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/packages/${pkg._id}`,
         {
           method: "PATCH",
@@ -408,7 +407,7 @@ export function ManagerPackagesManager() {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/packages/${archiveTarget._id}`,
         {
           method: "DELETE",

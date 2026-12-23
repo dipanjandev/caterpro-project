@@ -107,6 +107,7 @@ function isMongoDuplicateKeyError(error: unknown): boolean {
  * ৪) ক্লায়েন্ট থেকে packageId না নিয়ে সরাসরি বুকিং রেকর্ড থেকে নেয়।
  */
 async function createReview(
+  customerId: string,
   payload: CreateReviewInput,
 ): Promise<IPopulatedReview> {
   const booking = await Booking.findById(payload.bookingId);
@@ -115,8 +116,7 @@ async function createReview(
     throw new AppError(404, "Booking not found.");
   }
 
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে payload.customerId-এর বদলে req.user.id দিয়ে ownership যাচাই হবে।
-  if (!booking.customerId.equals(new Types.ObjectId(payload.customerId))) {
+  if (!booking.customerId.equals(customerId)) {
     throw new AppError(403, "You can only submit a review for your own booking.");
   }
 

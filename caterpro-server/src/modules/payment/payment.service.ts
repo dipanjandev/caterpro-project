@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import { env } from "../../config/env.js";
 import { getStripeClient } from "../../lib/stripe.js";
 import { type PaginationMeta } from "../../types/api.types.js";
+import { type AuthenticatedUser } from "../../types/express.d.js";
 import { AppError } from "../../utils/AppError.js";
 import {
   Booking,
@@ -132,12 +133,18 @@ async function listPayments(
  * শুধু Completed ও Unpaid/Pending বুকিংয়ের জন্যই সার্ভার-হিসাবকৃত পুরো টাকায় পেমেন্ট শুরু হয়।
  */
 async function initiatePayment(
+  actorUserId: string,
   payload: InitiatePaymentInput,
 ): Promise<InitiatePaymentResult> {
   const booking = await Booking.findById(payload.bookingId);
 
   if (!booking) {
     throw new AppError(404, "Booking not found.");
+  }
+
+  // শুধুমাত্র বুকিংয়ের মালিক নিজেই পেমেন্ট শুরু করতে পারবে
+  if (!booking.customerId.equals(actorUserId)) {
+    throw new AppError(403, "You can only initiate payment for your own booking.");
   }
 
   // বিজনেস রুল: সার্ভিস Completed হওয়ার আগে পেমেন্ট করা যাবে না
@@ -219,6 +226,7 @@ async function initiatePayment(
  * Stripe সেশন সরাসরি সার্ভার থেকে যাচাই করে পেমেন্ট ও বুকিং "Paid" হিসেবে আপডেট করে।
  */
 async function verifyPayment(
+  actorUserId: string,
   payload: VerifyPaymentInput,
 ): Promise<IPopulatedPayment> {
   const stripe = getStripeClient();
@@ -237,9 +245,31 @@ async function verifyPayment(
     throw new AppError(404, "Payment record not found.");
   }
 
+  // শুধু পেমেন্টের মালিক নিজেই তার পেমেন্ট যাচাই করতে পারবে
+  if (!payment.customerId.equals(actorUserId)) {
+    throw new AppError(403, "You can only verify your own payment.");
+  }
+
   // আগে থেকেই Paid হয়ে থাকলে ডুপ্লিকেট ভেরিফিকেশন আটকে দেওয়া
   if (payment.status === "Paid") {
     throw new AppError(409, "Payment has already been verified.");
+  }
+
+  // অন্য বুকিংয়ের Stripe sessionId দিয়ে ভুল পেমেন্ট Paid হওয়া আটকাতে সংরক্ষিত sessionId মিলিয়ে নেওয়া হচ্ছে
+  const storedSessionId =
+    typeof payment.gatewayResponse?.sessionId === "string"
+      ? payment.gatewayResponse.sessionId
+      : null;
+
+  if (!storedSessionId || storedSessionId !== session.id) {
+    throw new AppError(400, "Stripe session does not match this payment record.");
+  }
+
+  if (
+    session.metadata?.transactionId &&
+    session.metadata.transactionId !== payment.transactionId
+  ) {
+    throw new AppError(400, "Stripe session transaction does not match.");
   }
 
   // সেশনের bookingId মেটাডাটা আসল রেকর্ডের সাথে মিলছে কি না তা যাচাই
@@ -293,17 +323,18 @@ async function verifyPayment(
     { returnDocument: "after" },
   );
 
-  return getPaymentById(updatedPayment._id.toString());
+  return findPopulatedPaymentById(updatedPayment._id.toString());
 }
 
 /**
  * কাস্টমারের নিজের পেমেন্ট লিস্ট।
  */
 async function getCustomerPayments(
+  customerId: string,
   query: CustomerPaymentsQueryInput,
 ): Promise<PaginatedPaymentsResult> {
   const filter: Record<string, unknown> = {
-    customerId: new Types.ObjectId(query.customerId),
+    customerId: new Types.ObjectId(customerId),
   };
 
   if (query.status) {
@@ -317,10 +348,11 @@ async function getCustomerPayments(
  * ম্যানেজারের প্রাপ্ত/পেন্ডিং পেমেন্ট লিস্ট।
  */
 async function getManagerPayments(
+  managerId: string,
   query: ManagerPaymentsQueryInput,
 ): Promise<PaginatedPaymentsResult> {
   const filter: Record<string, unknown> = {
-    managerId: new Types.ObjectId(query.managerId),
+    managerId: new Types.ObjectId(managerId),
   };
 
   if (query.status) {
@@ -346,9 +378,11 @@ async function getAllPaymentsForAdmin(
 }
 
 /**
- * আইডি অনুযায়ী একটি নির্দিষ্ট পেমেন্টের বিস্তারিত তথ্য আনে।
+ * আইডি অনুযায়ী একটি পপুলেটেড পেমেন্ট খুঁজে আনে (ইন্টারনাল হেল্পার)।
  */
-async function getPaymentById(id: string): Promise<IPopulatedPayment> {
+async function findPopulatedPaymentById(
+  id: string,
+): Promise<IPopulatedPayment> {
   const payment = await Payment.findById(id)
     .populate<{
       bookingId: PopulatedPaymentBooking;
@@ -363,6 +397,25 @@ async function getPaymentById(id: string): Promise<IPopulatedPayment> {
 
   if (!payment) {
     throw new AppError(404, "Payment not found.");
+  }
+
+  return payment;
+}
+
+/**
+ * আইডি অনুযায়ী একটি নির্দিষ্ট পেমেন্টের বিস্তারিত তথ্য আনে (ownership যাচাইসহ)।
+ */
+async function getPaymentById(
+  id: string,
+  actor: AuthenticatedUser,
+): Promise<IPopulatedPayment> {
+  const payment = await findPopulatedPaymentById(id);
+
+  const isOwnerCustomer = payment.customerId._id.toString() === actor.id;
+  const isAssignedManager = payment.managerId._id.toString() === actor.id;
+
+  if (actor.role !== "admin" && !isOwnerCustomer && !isAssignedManager) {
+    throw new AppError(403, "You do not have permission to view this payment.");
   }
 
   return payment;

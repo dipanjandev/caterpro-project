@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -98,18 +99,13 @@ async function safeParseJson<T>(
  * GET /api/v1/users/me থেকে লগইন করা ইউজারের প্রোফাইল তথ্য নিয়ে আসে।
  */
 async function requestMyProfile(
-  userId: string,
   signal?: AbortSignal
 ): Promise<UserProfile> {
-  const params = new URLSearchParams({ userId })
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/users/me?${params.toString()}`,
-    {
-      method: "GET",
-      credentials: "include",
-      signal,
-    }
-  )
+  const response = await authFetch(`${API_BASE_URL}/api/v1/users/me`, {
+    method: "GET",
+    credentials: "include",
+    signal,
+  })
 
   const payload = await safeParseJson<UserProfile>(response)
 
@@ -324,7 +320,7 @@ export function UserProfileView({
 
     const controller = new AbortController()
 
-    requestMyProfile(userId, controller.signal)
+    requestMyProfile(controller.signal)
       .then((loadedProfile) => {
         if (!controller.signal.aborted) {
           setProfile(loadedProfile)
@@ -508,16 +504,12 @@ export function UserProfileView({
     }
 
     try {
-      const params = new URLSearchParams({ userId })
-      const response = await fetch(
-        `${API_BASE_URL}/api/v1/users/me?${params.toString()}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(bodyPayload),
-        }
-      )
+      const response = await authFetch(`${API_BASE_URL}/api/v1/users/me`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(bodyPayload),
+      })
 
       const payload = await safeParseJson<UserProfile>(response)
 

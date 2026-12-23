@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { useEffect, useState, type SubmitEvent } from "react"
 import Image from "next/image"
 import {
@@ -17,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   UserCheck,
+  UserCog,
   Users,
   UserX,
   X,
@@ -70,6 +72,16 @@ const STATUS_ITEMS: Record<StatusFilter, string> = {
   inactive: "Inactive",
 }
 
+const ROLE_ITEMS: Record<ManagedUserRole, string> = {
+  customer: "Customer",
+  manager: "Manager",
+}
+
+interface RoleChangeTarget {
+  user: UserProfile
+  nextRole: ManagedUserRole
+}
+
 /**
  * JSON রেসপন্স নিরাপদভাবে পার্স করে, যাতে নন-JSON সার্ভার এররেও UI ক্র্যাশ না করে।
  */
@@ -106,7 +118,7 @@ async function requestAdminUsers(
     params.set("isActive", "false")
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/users?${params.toString()}`,
     {
       cache: "no-store",
@@ -227,6 +239,8 @@ export function AdminUsersManager({
   } | null>(null)
   const [statusTarget, setStatusTarget] = useState<UserProfile | null>(null)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false)
+  const [roleTarget, setRoleTarget] = useState<RoleChangeTarget | null>(null)
+  const [isUpdatingRole, setIsUpdatingRole] = useState<boolean>(false)
 
   const isManagerView = role === "manager"
   const entityLabel = isManagerView ? "manager" : "customer"
@@ -322,7 +336,7 @@ export function AdminUsersManager({
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/users/${statusTarget._id}/status`,
         {
           method: "PATCH",
@@ -371,6 +385,64 @@ export function AdminUsersManager({
       setFeedback({ type: "error", text: message })
     } finally {
       setIsUpdatingStatus(false)
+    }
+  }
+
+  /**
+   * কনফার্মেশন মডাল নিশ্চিত হলে ইউজারের রোল (Customer ↔ Manager) আপডেট করে (PATCH /:id/role)।
+   */
+  async function handleConfirmRoleChange() {
+    if (!roleTarget || isUpdatingRole) {
+      return
+    }
+
+    const { user, nextRole } = roleTarget
+    setIsUpdatingRole(true)
+    setFeedback(null)
+
+    try {
+      const response = await authFetch(
+        `${API_BASE_URL}/api/v1/users/${user._id}/role`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ role: nextRole }),
+        }
+      )
+
+      const payload = await safeParseJson<UserProfile>(response)
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(payload?.message ?? "Failed to update user role.")
+      }
+
+      const updatedUser = payload.data
+      setRoleTarget(null)
+      setFeedback({
+        type: "success",
+        text:
+          nextRole === "customer"
+            ? `${updatedUser.name} has been moved to Customer. Their packages are now hidden from customers.`
+            : `${updatedUser.name} has been promoted to Manager.`,
+      })
+
+      // পেজের শেষ আইটেমটি অন্য রোলে সরে গেলে আগের পেজে ফিরে যায়
+      const shouldStepBack = users.length === 1 && filters.page > 1
+
+      setIsLoading(true)
+      setListError(null)
+      if (shouldStepBack) {
+        setFilters((prev) => ({ ...prev, page: prev.page - 1 }))
+      } else {
+        setReloadTick((prev) => prev + 1)
+      }
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Could not update user role."
+      setRoleTarget(null)
+      setFeedback({ type: "error", text: message })
+    } finally {
+      setIsUpdatingRole(false)
     }
   }
 
@@ -687,39 +759,67 @@ export function AdminUsersManager({
                       </td>
 
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isUpdatingStatus}
-                          onClick={() => {
-                            setFeedback(null)
-                            setStatusTarget(user)
-                          }}
-                          className={cn(
-                            "h-8",
-                            user.isActive
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
-                          )}
-                          aria-label={
-                            user.isActive
-                              ? `Deactivate ${user.name}`
-                              : `Activate ${user.name}`
-                          }
-                        >
-                          {user.isActive ? (
-                            <>
-                              <UserX className="size-3.5" />
-                              Deactivate
-                            </>
-                          ) : (
-                            <>
-                              <UserCheck className="size-3.5" />
-                              Activate
-                            </>
-                          )}
-                        </Button>
+                        <div className="flex items-center justify-end gap-2">
+                          <Select
+                            items={ROLE_ITEMS}
+                            value={role}
+                            disabled={isUpdatingRole || isUpdatingStatus}
+                            onValueChange={(value) => {
+                              if (value && value !== role) {
+                                setFeedback(null)
+                                setRoleTarget({
+                                  user,
+                                  nextRole: value as ManagedUserRole,
+                                })
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              className="w-28 bg-background text-xs data-[size=default]:h-8"
+                              aria-label={`Change role for ${user.name}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="customer">Customer</SelectItem>
+                              <SelectItem value="manager">Manager</SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isUpdatingStatus || isUpdatingRole}
+                            onClick={() => {
+                              setFeedback(null)
+                              setStatusTarget(user)
+                            }}
+                            className={cn(
+                              "h-8",
+                              user.isActive
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                            )}
+                            aria-label={
+                              user.isActive
+                                ? `Deactivate ${user.name}`
+                                : `Activate ${user.name}`
+                            }
+                          >
+                            {user.isActive ? (
+                              <>
+                                <UserX className="size-3.5" />
+                                Deactivate
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="size-3.5" />
+                                Activate
+                              </>
+                            )}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -788,34 +888,62 @@ export function AdminUsersManager({
                     </p>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isUpdatingStatus}
-                    onClick={() => {
-                      setFeedback(null)
-                      setStatusTarget(user)
-                    }}
-                    className={cn(
-                      "w-full",
-                      user.isActive
-                        ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
-                    )}
-                  >
-                    {user.isActive ? (
-                      <>
-                        <UserX className="size-3.5" />
-                        Deactivate {isManagerView ? "Manager" : "Customer"}
-                      </>
-                    ) : (
-                      <>
-                        <UserCheck className="size-3.5" />
-                        Activate {isManagerView ? "Manager" : "Customer"}
-                      </>
-                    )}
-                  </Button>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Select
+                      items={ROLE_ITEMS}
+                      value={role}
+                      disabled={isUpdatingRole || isUpdatingStatus}
+                      onValueChange={(value) => {
+                        if (value && value !== role) {
+                          setFeedback(null)
+                          setRoleTarget({
+                            user,
+                            nextRole: value as ManagedUserRole,
+                          })
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        className="w-full bg-background data-[size=default]:h-9 sm:w-32"
+                        aria-label={`Change role for ${user.name}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="customer">Customer</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUpdatingStatus || isUpdatingRole}
+                      onClick={() => {
+                        setFeedback(null)
+                        setStatusTarget(user)
+                      }}
+                      className={cn(
+                        "h-9 w-full sm:flex-1",
+                        user.isActive
+                          ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          : "border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                      )}
+                    >
+                      {user.isActive ? (
+                        <>
+                          <UserX className="size-3.5" />
+                          Deactivate {isManagerView ? "Manager" : "Customer"}
+                        </>
+                      ) : (
+                        <>
+                          <UserCheck className="size-3.5" />
+                          Activate {isManagerView ? "Manager" : "Customer"}
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -974,6 +1102,94 @@ export function AdminUsersManager({
                       <UserCheck className="size-4" />
                       Activate
                     </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* রোল পরিবর্তন (Customer ↔ Manager) কনফার্মেশন মডাল */}
+      {roleTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-[1px]"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="user-role-dialog-title"
+          aria-describedby="user-role-dialog-description"
+        >
+          <Card className="w-full max-w-md rounded-xl border-border bg-card shadow-xl">
+            <CardContent className="space-y-4 p-6">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+                  <UserCog className="size-5" />
+                </span>
+                <div className="space-y-1.5">
+                  <h2
+                    id="user-role-dialog-title"
+                    className="font-heading text-lg font-semibold text-foreground"
+                  >
+                    {roleTarget.nextRole === "customer"
+                      ? "Move Manager to Customer?"
+                      : "Promote Customer to Manager?"}
+                  </h2>
+                  <p
+                    id="user-role-dialog-description"
+                    className="text-sm leading-relaxed text-muted-foreground"
+                  >
+                    {roleTarget.nextRole === "customer" ? (
+                      <>
+                        <span className="font-medium text-foreground">
+                          {roleTarget.user.name}
+                        </span>{" "}
+                        will be switched from Manager to Customer. Their
+                        catering packages will be automatically hidden from
+                        customers, and they will lose manager dashboard access.
+                        Their account active status ({roleTarget.user.isActive ? "Active" : "Inactive"}) will remain unchanged.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-foreground">
+                          {roleTarget.user.name}
+                        </span>{" "}
+                        will be promoted from Customer to Manager and gain
+                        access to the manager dashboard to create packages and
+                        handle bookings.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isUpdatingRole}
+                  onClick={() => setRoleTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant={
+                    roleTarget.nextRole === "customer"
+                      ? "destructive"
+                      : "default"
+                  }
+                  disabled={isUpdatingRole}
+                  onClick={handleConfirmRoleChange}
+                >
+                  {isUpdatingRole ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Updating...
+                    </>
+                  ) : roleTarget.nextRole === "customer" ? (
+                    "Move to Customer"
+                  ) : (
+                    "Promote to Manager"
                   )}
                 </Button>
               </div>

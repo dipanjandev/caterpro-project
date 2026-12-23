@@ -12,7 +12,6 @@ import { Payment } from "../payment/payment.model.js";
 import { User } from "../user/user.model.js";
 import {
   type AdminAnalyticsQueryInput,
-  type CustomerAnalyticsQueryInput,
   type ManagerAnalyticsQueryInput,
 } from "./analytics.validation.js";
 
@@ -325,9 +324,9 @@ function mapBookingPreview(booking: BookingDocLean): CustomerBookingPreview {
  * MongoDB Aggregation দিয়ে বুকিং সংখ্যা, স্ট্যাটাস ভাগ, সফল খরচ ও পেমেন্ট বাকি হিসাব করে।
  */
 async function getCustomerAnalytics(
-  query: CustomerAnalyticsQueryInput,
+  customerId: string,
 ): Promise<CustomerAnalyticsData> {
-  const customerObjectId = new Types.ObjectId(query.customerId);
+  const customerObjectId = new Types.ObjectId(customerId);
 
   const customerExists = await User.exists({ _id: customerObjectId });
   if (!customerExists) {
@@ -473,9 +472,10 @@ async function getCustomerAnalytics(
  * পেমেন্ট বাকি থাকা সম্পন্ন ইভেন্টগুলোর তালিকা Aggregation দিয়ে বের করে।
  */
 async function getManagerAnalytics(
+  managerId: string,
   query: ManagerAnalyticsQueryInput,
 ): Promise<ManagerAnalyticsData> {
-  const managerObjectId = new Types.ObjectId(query.managerId);
+  const managerObjectId = new Types.ObjectId(managerId);
 
   const managerExists = await User.exists({ _id: managerObjectId });
   if (!managerExists) {

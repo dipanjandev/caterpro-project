@@ -1,12 +1,12 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import { type SubmitEvent, useState } from "react"
 import { AlertCircle, CheckCircle2, Loader2, Star } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 import type { ApiResponse } from "@/types/api.types"
 import type { PackageReview } from "@/types/review.types"
@@ -50,12 +50,8 @@ async function safeParseJson<T>(
  */
 export function BookingReviewCard({
   bookingId,
-  bookingCustomerId,
   packageName,
 }: BookingReviewCardProps) {
-  const { data: session } = authClient.useSession()
-  const customerId = session?.user?.id ?? bookingCustomerId
-
   const [rating, setRating] = useState<number>(0)
   const [hoveredRating, setHoveredRating] = useState<number>(0)
   const [comment, setComment] = useState<string>("")
@@ -91,7 +87,7 @@ export function BookingReviewCard({
     setIsSubmitting(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/reviews`, {
+      const response = await authFetch(`${API_BASE_URL}/api/v1/reviews`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -99,7 +95,6 @@ export function BookingReviewCard({
         credentials: "include",
         body: JSON.stringify({
           bookingId,
-          customerId,
           rating,
           comment: trimmedComment,
         }),

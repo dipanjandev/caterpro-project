@@ -44,7 +44,6 @@ function emptyStringToUndefined(value: unknown): unknown {
  * ডিফল্টভাবে শুধু অ্যাক্টিভ ক্যাটাগরি দেয়; অ্যাডমিন includeInactive=true পাঠালে ইনঅ্যাক্টিভসহ দেখতে পারে।
  */
 export const getCategoriesQuerySchema = z.object({
-  // TODO: সিকিউরিটি ধাপে verifyAuth যুক্ত হলে includeInactive=true শুধুমাত্র admin রোলের জন্য অনুমোদিত হবে।
   includeInactive: z.preprocess(
     emptyStringToUndefined,
     z.enum(["true", "false"]).optional(),

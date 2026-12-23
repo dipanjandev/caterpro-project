@@ -1,5 +1,6 @@
 "use client"
 
+import { authFetch } from "@/lib/api-auth"
 import {
   useEffect,
   useRef,
@@ -158,7 +159,7 @@ async function requestAdminCategories(
     params.set("isActive", "false")
   }
 
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/v1/categories?${params.toString()}`,
     {
       cache: "no-store",
@@ -475,7 +476,7 @@ export function AdminCategoriesManager() {
       : `${API_BASE_URL}/api/v1/categories`
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await authFetch(endpoint, {
         method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -523,7 +524,7 @@ export function AdminCategoriesManager() {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/categories/${category._id}`,
         {
           method: "PATCH",
@@ -568,7 +569,7 @@ export function AdminCategoriesManager() {
     setFeedback(null)
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/v1/categories/${deleteTarget._id}`,
         {
           method: "DELETE",

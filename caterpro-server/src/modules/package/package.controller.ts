@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
+import { getAuthenticatedUser } from "../../middlewares/auth.js";
 import { type ApiSuccessResponse } from "../../types/api.types.js";
 import { type IPackage } from "./package.model.js";
 import {
@@ -27,8 +28,12 @@ export async function createPackage(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedData = createPackageSchema.parse(req.body);
-    const createdPackage = await packageService.createPackage(validatedData);
+    const createdPackage = await packageService.createPackage(
+      currentUser.id,
+      validatedData,
+    );
 
     res.status(201).json({
       success: true,
@@ -74,8 +79,12 @@ export async function getManagerPackages(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const validatedQuery = managerPackagesQuerySchema.parse(req.query);
-    const result = await packageService.getManagerPackages(validatedQuery);
+    const result = await packageService.getManagerPackages(
+      currentUser.id,
+      validatedQuery,
+    );
 
     res.status(200).json({
       success: true,
@@ -145,11 +154,13 @@ export async function updatePackage(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = packageIdParamSchema.parse(req.params);
     const validatedData = updatePackageSchema.parse(req.body);
     const updatedPackage = await packageService.updatePackage(
       id,
       validatedData,
+      currentUser,
     );
 
     res.status(200).json({
@@ -172,8 +183,9 @@ export async function deletePackage(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const currentUser = getAuthenticatedUser(req);
     const { id } = packageIdParamSchema.parse(req.params);
-    const result = await packageService.deletePackage(id);
+    const result = await packageService.deletePackage(id, currentUser);
 
     const message =
       result.mode === "deleted"
