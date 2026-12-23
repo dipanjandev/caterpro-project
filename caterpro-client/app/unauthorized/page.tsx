@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Home, LogIn, ShieldAlert } from "lucide-react"
+import { Home, ShieldAlert } from "lucide-react"
 
 import { BrandLogo } from "@/components/layout/BrandLogo"
 import { buttonVariants } from "@/components/ui/button"
@@ -68,16 +68,6 @@ export default function UnauthorizedPage() {
               >
                 <Home className="size-4" aria-hidden="true" />
                 Back to Home
-              </Link>
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: "outline" }),
-                  "h-10 gap-2 rounded-lg px-5 text-sm font-medium hover:bg-secondary"
-                )}
-              >
-                <LogIn className="size-4" aria-hidden="true" />
-                Sign In
               </Link>
             </div>
           </CardContent>

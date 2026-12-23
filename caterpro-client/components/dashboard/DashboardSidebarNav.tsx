@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { useDashboardAuth } from "@/components/dashboard/DashboardAuthGuard"
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -123,20 +124,6 @@ const ROLE_NAV_ITEMS: Record<UserRole, readonly SidebarNavItem[]> = {
 }
 
 /**
- * বর্তমান ড্যাশবোর্ড URL পাথ দেখে কোন রোলের সাইডবার মেনু দেখানো হবে তা নির্ধারণ করে।
- * এতে পেজ রিফ্রেশে কোনো সেশন-লোডিং ফ্লিকার হয় না; সিকিউরিটি ধাপে পরে রোলভিত্তিক রুট গার্ড যুক্ত হবে।
- */
-function resolveRoleFromPathname(pathname: string): UserRole {
-  if (pathname.startsWith("/dashboard/admin")) {
-    return "admin"
-  }
-  if (pathname.startsWith("/dashboard/manager")) {
-    return "manager"
-  }
-  return "customer"
-}
-
-/**
  * সাইডবার আইটেমটি বর্তমান পেজের সাথে মেলে কি না তা যাচাই করে।
  * Overview রুটগুলোর জন্য এক্স্যাক্ট ম্যাচ এবং বাকিগুলোর জন্য সাব-রুট ম্যাচ ব্যবহার করা হয়।
  */
@@ -150,11 +137,19 @@ function isItemActive(pathname: string, href: string, role: UserRole): boolean {
 
 /**
  * ড্যাশবোর্ড সাইডবারের রোলভিত্তিক নেভিগেশন তালিকা।
+ * URL পাথের বদলে DashboardAuthGuard থেকে পাওয়া ব্যাকএন্ড-যাচাইকৃত রোল ব্যবহার করে,
+ * যাতে কোনো ইউজার ভুল রোলের URL-এ গেলেও সেই রোলের মেনু দেখতে না পায়।
  * DashboardShell-কে Server Component রাখার জন্য শুধু এই ইন্টারঅ্যাক্টিভ অংশটি Client Component করা হয়েছে।
  */
 export function DashboardSidebarNav() {
   const pathname = usePathname()
-  const role = resolveRoleFromPathname(pathname)
+  const dashboardAuth = useDashboardAuth()
+
+  if (!dashboardAuth) {
+    return null
+  }
+
+  const role = dashboardAuth.user.role
   const items = ROLE_NAV_ITEMS[role]
 
   return (
