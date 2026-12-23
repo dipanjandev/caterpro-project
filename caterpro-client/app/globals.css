@@ -127,6 +127,18 @@
     @apply font-sans;
   }
 
+  /* Lenis না থাকা পেজগুলোর (যেমন ড্যাশবোর্ড/অথ) অ্যাঙ্কর স্ক্রল স্মুথ রাখার জন্য হালকা CSS রুল */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* পাবলিক পেজে Lenis চালু থাকলে ব্রাউজারের নেটিভ smooth scroll যেন Lenis-এর সাথে সংঘর্ষ না করে */
+  html.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
   }
