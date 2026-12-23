@@ -8,9 +8,14 @@ import { env } from "../config/env.js";
 const mongoClient = new MongoClient(env.MONGODB_URI);
 const db = mongoClient.db("caterpro-db");
 
+// প্রোডাকশন বা HTTPS ডিপ্লয়মেন্টে ফ্রন্টএন্ড ও ব্যাকএন্ড আলাদা ডোমেইনে (.vercel.app) থাকে,
+// তাই ক্রস-সাইট কুকি চালু রাখতে নিচের সিকিউর কনফিগারেশন ব্যবহার করা হয়
+const isCrossSiteHttps =
+  env.NODE_ENV === "production" || env.BETTER_AUTH_URL.startsWith("https://");
+
 /**
  * CaterPro ব্যাকএন্ডের মূল BetterAuth কনফিগারেশন।
- * এখানে Email/Password লগইন, JWT/JWKS এবং ইউজারের রোল সিকিউরিটি সেট করা হয়েছে।
+ * এখানে Email/Password লগইন, JWT/JWKS, ক্রস-সাইট কুকি এবং ইউজারের রোল সিকিউরিটি সেট করা হয়েছে।
  */
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
@@ -22,6 +27,20 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  // আলাদা ডোমেইন (.vercel.app) থেকে লগইন সেশন কুকি ব্রাউজারে সেভ ও পাঠানোর জন্য
+  // SameSite=None, Secure এবং Partitioned (CHIPS) চালু করা হয়েছে (লোকালে HTTP-তে স্বাভাবিক Lax থাকবে)
+  ...(isCrossSiteHttps
+    ? {
+        advanced: {
+          useSecureCookies: true,
+          defaultCookieAttributes: {
+            sameSite: "none",
+            secure: true,
+            partitioned: true,
+          },
+        },
+      }
+    : {}),
   // Google Client ID ও Secret দুটিই .env-এ থাকলে Google OAuth চালু হয়
   // (নতুন Google ইউজারের role ও isActive নিচের additionalFields অনুযায়ী সার্ভার থেকে অটো সেট হয়)
   ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
