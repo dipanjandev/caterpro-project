@@ -129,5 +129,5 @@
 - [x] Transactions monitoring (`/dashboard/admin/transactions`) *(table, status filter, pagination & read-only detail sheet done; secured with `authFetch`)*
 
 ### Polish & Final Submission Check
-- [ ] Add dashboard header/footer polish, loading skeletons, empty states, confirmation dialogs, and toasts where needed
-- [ ] Verify private route refresh, production CORS, and update `README.md` *(separate Git repo split skipped)*
+- [x] Add dashboard header/footer polish, loading skeletons, empty states, confirmation dialogs, and toasts where needed
+- [x] Verify private route refresh, production CORS, and update `README.md` *(separate Git repo split skipped)*

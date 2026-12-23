@@ -1,8 +1,8 @@
 # CaterPro — Catering Service Management Platform
 
-> **Project Status:** Initial Setup & Architecture Phase (In Progress)
+> **Project Status:** Core Development & Security Pass Complete (Ready for Deployment)
 >
-> CaterPro is a full-stack online catering service management platform that connects customers with catering businesses—enabling transparent package discovery, embedded menu previews, structured event booking workflows, pay-after-completion online payments, and AI-assisted package recommendations.
+> CaterPro is a full-stack online catering service management platform that connects customers with catering businesses—enabling transparent package discovery, embedded menu previews, structured event booking workflows, pay-after-completion Stripe payments, and a database-grounded AI catering assistant.
 
 ---
 
@@ -17,9 +17,9 @@
 
 Organizing catering for weddings, corporate events, birthdays, and family gatherings often involves scattered communication and unclear pricing. **CaterPro** centralizes the entire lifecycle:
 
-1. **Transparent Fixed Pricing:** Every catering package has a fixed `pricePerPerson` with server-side `totalAmount` calculation (`pricePerPerson * guestCount`)—no hidden negotiation or frontend price tampering.
-2. **Pay After Service Completion:** Customers book without upfront payment. Only after the Catering Manager completes the event (`bookingStatus === "Completed"`) is full online payment unlocked.
-3. **Grounded AI Guidance:** **CaterPro Assistant** (powered by `@google/genai`) recommends real, active packages directly from MongoDB based on event type, guest count, budget, and food preferences.
+1. **Transparent Fixed Pricing:** Every catering package has a fixed `pricePerPerson` with server-side `totalAmount` calculation (`pricePerPerson * guestCount`)—no negotiation and no frontend price tampering.
+2. **Pay After Service Completion:** Customers book without upfront payment. Only after the Catering Manager completes the event (`bookingStatus === "Completed"`) is full online payment via **Stripe** unlocked.
+3. **Grounded AI Guidance:** **CaterPro Assistant** (powered by `@google/genai`, dashboard-only) recommends real, active packages from MongoDB and lets the signed-in user check **only their own** booking progress and last payment status.
 
 ---
 
@@ -27,75 +27,96 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 
 | Role | Capabilities |
 | :--- | :--- |
-| **Customer (`customer`)** | Default signup role. Browse/filter packages, submit booking requests, cancel `Pending` bookings, track event progress, pay after completion, leave reviews, and chat with CaterPro Assistant. |
-| **Catering Manager (`manager`)** | Authorized by Admin. Manage packages with embedded menu items, accept/reject booking requests, update event stages (`Confirmed` → `Preparation` → `In Progress` → `Completed`), and track revenue & analytics. |
-| **Admin (`admin`)** | Full platform governance. Manage users/roles, activate/deactivate managers, CRUD catering categories, moderate packages, monitor all bookings & transactions, and view platform-wide analytics. |
+| **Customer (`customer`)** | Default signup role. Browse/filter packages, submit booking requests, cancel `Pending` bookings, track 5-step event progress, pay in full via Stripe after completion, leave reviews, and chat with CaterPro Assistant. |
+| **Catering Manager (`manager`)** | Authorized by Admin. Manage packages with embedded menu items, accept/reject booking requests, advance event stages (`Confirmed` → `Preparation` → `In Progress` → `Completed`), view payments & analytics, edit business profile, and also book other caterers' packages as a customer. |
+| **Admin (`admin`)** | Full platform governance. Manage managers & customers (promote/demote `Customer ↔ Manager`, activate/deactivate), CRUD catering categories, moderate & feature packages, monitor/flag/moderate bookings, inspect all transactions, and view platform-wide analytics. |
 
 ---
 
 ## Key Features
 
-- **Authentication & Security:** BetterAuth with MongoDB adapter, Email/Password & Google social login, JWT verification on Express, and dynamic `requireRole(allowedRoles)` RBAC middleware.
-- **Public Package Discovery:** Backend-driven search, category filtering, price range filtering, price sorting (`price_asc` / `price_desc`), and pagination via `GET /api/packages`.
-- **Embedded Menu Management:** Menu items (`name`, `description`, `foodCategory`, `image?`) live directly inside their parent Catering Package document, with snapshot preservation in bookings and safe package archival when historical bookings exist.
-- **End-to-End Booking & Event Workflow:** Strict ownership checks, Zod request validation, and controlled status transitions (`Pending` → `Confirmed` → `Preparation` → `In Progress` → `Completed`).
-- **Secure Online Payments:** SSLCommerz / Stripe integration with unique transaction IDs, duplicate payment protection, and server-side verification (`Unpaid` → `Paid`).
-- **Aggregation Analytics:** MongoDB Aggregation Pipelines powering Customer, Manager, and Admin dashboards (monthly revenue, booking distribution, popular packages, pending payments).
-- **CaterPro Assistant (AI):** Backend-only `@google/genai` endpoint grounded strictly in real database packages (no hallucinated pricing or availability).
-- **Responsive UI & Animations:** Modern Next.js App Router UI with Framer Motion, loading skeletons, empty states, confirmation dialogs, and toast notifications.
+- **Authentication & Live RBAC:** BetterAuth with MongoDB adapter (Email/Password + Google OAuth), JWT/JWKS verification on Express via `jose`, dynamic `requireRole(allowedRoles)` middleware, live MongoDB `role` & `isActive` checks, and `DashboardAuthGuard` with a dedicated **Account Deactivated** screen.
+- **Public Package Discovery:** Backend-driven search, category filtering, price range filtering, featured flag, sorting (`price_asc` / `price_desc`, newest), and pagination via `GET /api/v1/packages`.
+- **Embedded Menu Management:** Menu items (`name`, `description`, `foodCategory`, `image?`) live directly inside their parent Catering Package document, with snapshot preservation in bookings and safe soft-archival (`isArchived: true`) when historical bookings exist.
+- **End-to-End Booking & Event Workflow:** Strict ownership checks, Zod validation, atomic cancel/decision checks, and forward-only status transitions (`Pending` → `Confirmed` → `Preparation` → `In Progress` → `Completed`).
+- **Secure Stripe Payments:** Fixed full-amount Checkout Sessions, duplicate payment prevention, and server-side verification (`Unpaid` → `Paid`) with `sessionId`/`transactionId` cross-checks.
+- **Aggregation Analytics:** MongoDB Aggregation Pipelines powering Customer, Manager, and Admin dashboards (6M/12M revenue & booking trends, status distribution, popular packages, awaiting payments).
+- **CaterPro Assistant (AI):** Protected `POST /api/v1/ai/chat` backend endpoint using `@google/genai`, strictly grounded in live active packages and the authenticated user's own non-PII booking/payment summaries.
+- **Polished Responsive UI:** Next.js App Router, Tailwind CSS, `shadcn/ui` (including `sonner` light-mode toasts & skeletons), Framer Motion (`motion/react`), Recharts, custom `404`/`403`/loading pages, and `overflow-x-auto` responsive tables.
 
 ---
 
-## Planned Tech Stack & Key Packages
+## Tech Stack & Key Packages
 
-### Frontend
-- **Framework:** `next` (Next.js App Router), `react`, `typescript`
-- **Styling & UI:** `tailwindcss`, `shadcn/ui`, `framer-motion`
-- **Auth Client:** `better-auth`
+### Frontend (`caterpro-client/`)
+- **Framework:** `next` (`16.5.1`, App Router), `react` (`19.3.1`), `typescript`
+- **Styling & UI:** `tailwindcss` v4, `shadcn/ui`, `lucide-react`, `sonner`, `motion` (Framer Motion), `recharts`
+- **Auth Client:** `better-auth` (`jwtClient` plugin)
 
-### Backend
-- **Runtime & Server:** `express`, `typescript`, `cors`, `dotenv`
-- **Database & Validation:** `mongoose` (MongoDB), `zod` — modular `*.route.ts`, `*.controller.ts`, `*.service.ts` architecture
-- **Auth & Security:** `better-auth` (MongoDB Adapter + JWT Plugin), `jose` (JWKS verification on Express)
-- **Payments:** SSLCommerz / `stripe`
-- **AI Integration:** `@google/genai`
+### Backend (`caterpro-server/`)
+- **Runtime & Server:** `express` v5, `typescript` (ESM), `cors`, `dotenv`, `multer`
+- **Database & Validation:** `mongoose` v9 (MongoDB Atlas / local), `zod` — modular `*.route.ts`, `*.controller.ts`, `*.service.ts`, `*.validation.ts`
+- **Auth & Security:** `better-auth` (`@better-auth/mongo-adapter` + JWT plugin), `jose` (JWKS verification)
+- **Payments & AI:** `stripe`, `@google/genai`
 
 ---
 
-## Database Design (MongoDB Collections)
+## Database Collections (`caterpro-db`)
 
-1. **`users`** — BetterAuth-managed accounts with `role` (`customer` | `manager` | `admin`), contact details, and optional manager business info.
+1. **`users`** — BetterAuth-managed accounts with `role` (`customer` | `manager` | `admin`), `isActive`, contact info, and manager business profile fields.
 2. **`categories`** — Catering categories (`name`, `description`, `image`/`icon`, `isActive`).
-3. **`packages`** — Catering packages with `pricePerPerson`, `minGuestCount`, `isAvailable`, `isArchived`, and embedded `menuItems`.
-4. **`bookings`** — Event details, `packageSnapshot` (preserving historical price & menu), server-calculated `totalAmount`, `bookingStatus`, and `paymentStatus`.
-5. **`payments`** — Transaction records (`transactionId`, `amount`, `method`, `status`, `gatewayResponse`, `paidAt`).
-6. **`reviews`** — Customer ratings and comments linked to completed bookings and packages.
+3. **`packages`** — Catering packages with `pricePerPerson`, `minGuestCount`, `isAvailable`, `isArchived`, `isFeatured`, and embedded `menuItems[]`.
+4. **`bookings`** — Event details, frozen `packageSnapshot`, server-calculated `totalAmount`, `bookingStatus`, `paymentStatus`, and admin moderation fields.
+5. **`payments`** — Stripe transaction records (`transactionId`, `amount`, `method: "stripe"`, `status`, `gatewayResponse`, `paidAt`).
+6. **`reviews`** — Customer 1–5 star ratings and comments linked to completed bookings (1 review per booking).
 
 ---
 
-## Planned Application Routes
+## Application Routes
 
 ### Public & Auth Routes
-- `/` — Home (Hero, Featured Packages, How CaterPro Works, Categories, Why Choose CaterPro, Dynamic Testimonials, Partner CTA)
-- `/packages` — All Catering Packages (Backend search, filter, sort & pagination)
-- `/packages/[id]` — Package Details (Full menu items, manager info, customer reviews & booking form)
-- `/about`, `/contact`, `/login`, `/register`
+- `/` — Home (Hero, Featured Packages, How CaterPro Works, Popular Categories, Why Choose CaterPro, Testimonials, Partner CTA)
+- `/packages` — All Catering Packages (search, filter, sort & pagination)
+- `/packages/[id]` — Package Details (embedded menu items, safe manager info, reviews & booking form)
+- `/about`, `/contact`, `/login`, `/register`, `/unauthorized`
 
-### Role-Based Dashboards
-- **Customer:** `/dashboard/customer`, `/packages`, `/bookings`, `/bookings/[id]`, `/profile`
+### Role-Based Dashboards (`/dashboard/*`, protected by `DashboardAuthGuard`)
+- **Customer:** `/dashboard/customer`, `/bookings`, `/bookings/[id]`, `/bookings/[id]/pay`, `/bookings/[id]/pay/success`, `/progress`, `/profile`
 - **Manager:** `/dashboard/manager`, `/packages`, `/bookings`, `/events`, `/payments`, `/profile`
 - **Admin:** `/dashboard/admin`, `/managers`, `/customers`, `/packages`, `/categories`, `/bookings`, `/transactions`
 
 ---
 
+## Local Setup
+
+### 1. Backend (`caterpro-server`)
+```bash
+cd caterpro-server
+npm install
+cp .env.example .env   # Fill in your real credentials in .env
+npm run dev            # Runs on http://localhost:5000
+```
+
+### 2. Frontend (`caterpro-client`)
+```bash
+cd caterpro-client
+npm install
+cp .env.example .env   # Set NEXT_PUBLIC_API_URL=http://localhost:5000
+npm run dev            # Runs on http://localhost:3000
+```
+
+> Never commit `.env` files or place private secrets (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `GEMINI_API_KEY`, `IMGBB_API_KEY`) inside `NEXT_PUBLIC_*` variables.
+
+---
+
 ## Development Roadmap
 
-- [ ] **Milestone 1:** Project Setup, BetterAuth (MongoDB + JWT), & RBAC Middleware
-- [ ] **Milestone 2:** Categories & Packages CRUD (Embedded Menus) + Public Filtering API
-- [ ] **Milestone 3:** Booking Workflow, Status Transitions & Server-Side Calculations
-- [ ] **Milestone 4:** Payment Integration (Pay After Completion), Reviews & Aggregation Analytics
-- [ ] **Milestone 5:** AI Catering Assistant (`@google/genai`) & Chat UI Widget *(Final Phase)*
-- [ ] **Milestone 6:** Public Pages, 18 Role-Based Dashboard Routes, Polish & Production Deployment
+- [x] **Milestone 1:** Project Setup, BetterAuth (MongoDB + Google OAuth + JWT), & RBAC Middleware
+- [x] **Milestone 2:** Users, Categories & Packages CRUD (Embedded Menus) + Public Filtering API
+- [x] **Milestone 3:** Booking Workflow, Status Transitions & Server-Side Calculations
+- [x] **Milestone 4:** Stripe Payment Integration (Pay After Completion), Reviews & Aggregation Analytics
+- [x] **Milestone 5:** AI Catering Assistant (`@google/genai`) with Scoped Personal Status Lookup
+- [x] **Milestone 6:** Public Pages, Role-Based Dashboards, Live Role Guard, Sonner Toasts & Security Audit
 
 ---
 
@@ -106,3 +127,5 @@ Organizing catering for weddings, corporate events, birthdays, and family gather
 - [database_design.md](./docs/database_design.md) — Stakeholder roles, MongoDB schema design, and state transitions
 - [api_design.md](./docs/api_design.md) — REST API endpoint contracts, RBAC permissions, and HTTP status codes
 - [TASKS.md](./docs/TASKS.md) — Step-by-step milestone checklist
+- [caterpro-client/README.md](./caterpro-client/README.md) — Frontend setup & scripts
+- [caterpro-server/README.md](./caterpro-server/README.md) — Backend API setup & scripts
