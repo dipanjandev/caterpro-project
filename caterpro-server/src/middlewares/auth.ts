@@ -6,7 +6,10 @@ import { type AuthenticatedUser } from "../types/express.d.js";
 import { User, type UserRole } from "../modules/user/user.model.js";
 import { AppError } from "../utils/AppError.js";
 
-// BetterAuth-এর JWKS এন্ডপয়েন্ট থেকে পাবলিক কী এনে মেমোরিতে ক্যাশ করে রাখে
+// ফ্রন্টএন্ড URL-এর সাথে JWT issuer ও audience মিলিয়ে নেওয়া হয় (auth.ts-এর baseURL-এর সমান)
+const clientUrl = env.CLIENT_URL.replace(/\/+$/, "");
+
+// JWKS কী সরাসরি ব্যাকএন্ডের `BETTER_AUTH_URL` থেকে আনা হয় যাতে ফ্রন্টএন্ড ঘুরে কোনো সার্কুলার লুপ না হয়
 const jwksUrl = new URL("/api/auth/jwks", env.BETTER_AUTH_URL);
 const jwks = createRemoteJWKSet(jwksUrl);
 
@@ -47,8 +50,8 @@ export async function verifyAuth(
     }
 
     const { payload } = await jwtVerify(token, jwks, {
-      issuer: env.BETTER_AUTH_URL,
-      audience: env.BETTER_AUTH_URL,
+      issuer: clientUrl,
+      audience: clientUrl,
     });
 
     const userId = payload.sub;

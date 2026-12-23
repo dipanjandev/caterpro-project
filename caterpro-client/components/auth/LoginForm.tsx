@@ -135,6 +135,8 @@ export function LoginForm() {
       const { error } = await authClient.signIn.social({
         provider: "google",
         callbackURL: `${window.location.origin}/`,
+        // OAuth এরর হলে বা ইউজার Cancel করলে ব্যাকএন্ডে না গিয়ে ফ্রন্টএন্ডের লগইন পেজে ফিরিয়ে আনবে
+        errorCallbackURL: `${window.location.origin}/login`,
       })
 
       if (error) {

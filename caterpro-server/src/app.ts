@@ -16,9 +16,10 @@ import router from "./routes/index.js";
 const app: Application = express();
 
 // নির্ধারিত ফ্রন্টএন্ড (CLIENT_URL) থেকে আসা রিকোয়েস্ট ও কুকি/হেডার (credentials) অনুমোদনের জন্য CORS সেটআপ
+// শেষে অতিরিক্ত "/" থাকলেও যেন CORS ম্যাচিং না ভাঙে তাই ট্রিম করা হচ্ছে
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: env.CLIENT_URL.replace(/\/+$/, ""),
     credentials: true,
   }),
 );

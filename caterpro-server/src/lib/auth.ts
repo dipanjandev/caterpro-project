@@ -8,39 +8,42 @@ import { env } from "../config/env.js";
 const mongoClient = new MongoClient(env.MONGODB_URI);
 const db = mongoClient.db("caterpro-db");
 
-// প্রোডাকশন বা HTTPS ডিপ্লয়মেন্টে ফ্রন্টএন্ড ও ব্যাকএন্ড আলাদা ডোমেইনে (.vercel.app) থাকে,
-// তাই ক্রস-সাইট কুকি চালু রাখতে নিচের সিকিউর কনফিগারেশন ব্যবহার করা হয়
-const isCrossSiteHttps =
-  env.NODE_ENV === "production" || env.BETTER_AUTH_URL.startsWith("https://");
+// ফ্রন্টএন্ড URL-এর শেষে অতিরিক্ত "/" থাকলে বাদ দেওয়া হচ্ছে যেন callback URL ও issuer একদম নির্ভুল থাকে
+const clientUrl = env.CLIENT_URL.replace(/\/+$/, "");
+
+// ফ্রন্টএন্ড URL HTTPS হলে প্রোডাকশন সিকিউর কুকি চালু হবে, আর লোকালে (http://localhost) স্বাভাবিক HTTP কুকি চলবে
+const isHttpsClient = clientUrl.startsWith("https://");
 
 /**
  * CaterPro ব্যাকএন্ডের মূল BetterAuth কনফিগারেশন।
- * এখানে Email/Password লগইন, JWT/JWKS, ক্রস-সাইট কুকি এবং ইউজারের রোল সিকিউরিটি সেট করা হয়েছে।
+ * ফ্রন্টএন্ডের `next.config.ts` প্রক্সি (`/api/auth/*`) দিয়ে সব Auth রিকোয়েস্ট আসায়
+ * এখানে `baseURL` হিসেবে `CLIENT_URL` রাখা হয়েছে। এর ফলে:
+ * ১. Google OAuth কলব্যাক URL হয় `<CLIENT_URL>/api/auth/callback/google`
+ * ২. কুকি হয় first-party (`SameSite=Lax`), তাই Incognito ও Safari-তেও ব্লক হয় না
+ * ৩. যেকোনো OAuth এরর হলে ব্যাকএন্ডের 404-এ না গিয়ে সরাসরি `<CLIENT_URL>/login`-এ ফিরিয়ে নেয়
  */
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client: mongoClient,
   }),
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: env.BETTER_AUTH_URL,
-  trustedOrigins: [env.CLIENT_URL],
+  baseURL: clientUrl,
+  trustedOrigins: [clientUrl],
+  onAPIError: {
+    errorURL: `${clientUrl}/login`,
+  },
   emailAndPassword: {
     enabled: true,
   },
-  // আলাদা ডোমেইন (.vercel.app) থেকে লগইন সেশন কুকি ব্রাউজারে সেভ ও পাঠানোর জন্য
-  // SameSite=None, Secure এবং Partitioned (CHIPS) চালু করা হয়েছে (লোকালে HTTP-তে স্বাভাবিক Lax থাকবে)
-  ...(isCrossSiteHttps
-    ? {
-        advanced: {
-          useSecureCookies: true,
-          defaultCookieAttributes: {
-            sameSite: "none",
-            secure: true,
-            partitioned: true,
-          },
-        },
-      }
-    : {}),
+  // Next.js rewrites প্রক্সির মাধ্যমে কুকি first-party হওয়ায় আর partitioned বা SameSite=None লাগে না
+  advanced: {
+    useSecureCookies: isHttpsClient,
+    defaultCookieAttributes: {
+      sameSite: "lax",
+      secure: isHttpsClient,
+      httpOnly: true,
+    },
+  },
   // Google Client ID ও Secret দুটিই .env-এ থাকলে Google OAuth চালু হয়
   // (নতুন Google ইউজারের role ও isActive নিচের additionalFields অনুযায়ী সার্ভার থেকে অটো সেট হয়)
   ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET

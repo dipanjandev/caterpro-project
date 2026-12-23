@@ -278,6 +278,8 @@ export function RegisterForm() {
       const { error } = await authClient.signIn.social({
         provider: "google",
         callbackURL: `${window.location.origin}/`,
+        // OAuth এরর হলে বা ইউজার Cancel করলে ব্যাকএন্ডে না গিয়ে ফ্রন্টএন্ডের রেজিস্টার পেজে ফিরিয়ে আনবে
+        errorCallbackURL: `${window.location.origin}/register`,
       })
 
       if (error) {

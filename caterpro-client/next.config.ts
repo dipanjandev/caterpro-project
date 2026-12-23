@@ -1,12 +1,25 @@
 import type { NextConfig } from "next"
 
+// ব্যাকএন্ড API-এর মূল URL (শেষে অতিরিক্ত "/" থাকলে বাদ দেওয়া হচ্ছে যেন ডাবল স্ল্যাশ না হয়)
+const backendApiUrl = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
+).replace(/\/+$/, "")
+
 /**
  * Next.js কনফিগারেশন।
- * `next/image` দিয়ে নিরাপদভাবে ছবি দেখানোর জন্য কমন ইমেজ হোস্টগুলো স্পষ্টভাবে
- * তালিকাভুক্ত করা হয়েছে, এবং যেকোনো র‍্যান্ডম বাহ্যিক HTTPS লিংকও যেন এরর ছাড়া
- * লোড হয় তার জন্য একটি ফলব্যাক ওয়াইল্ডকার্ড রুল রাখা হয়েছে।
+ * ১. `rewrites`: ফ্রন্টএন্ডের `/api/auth/*` রিকোয়েস্ট ব্যাকএন্ডে প্রক্সি করে, যাতে
+ *    কুকিগুলো থার্ড-পার্টির বদলে first-party হিসেবে সেভ হয় (Incognito ও Safari-তেও লগইন কাজ করে)।
+ * ২. `images`: `next/image` দিয়ে নিরাপদভাবে ছবি দেখানোর জন্য কমন ইমেজ হোস্টগুলো যুক্ত করা হয়েছে।
  */
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return [
+      {
+        source: "/api/auth/:path*",
+        destination: `${backendApiUrl}/api/auth/:path*`,
+      },
+    ]
+  },
   images: {
     remotePatterns: [
       // ImgBB (কভার ছবি ও প্রোফাইল পিকচার আপলোডের মূল হোস্ট)
