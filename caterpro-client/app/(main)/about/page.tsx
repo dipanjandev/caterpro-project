@@ -83,8 +83,8 @@ const PLATFORM_ROLES = [
 export default function AboutPage() {
   return (
     <>
-      {/* উপরের ব্র্যান্ডেড হেডার ব্যান্ড */}
-      <section className="relative overflow-hidden bg-primary py-16 text-primary-foreground lg:py-24">
+      {/* উপরের ব্র্যান্ডেড হেডার ব্যান্ড (ভাসমান fixed ন্যাভবারের নিচে জায়গা রাখা হয়েছে) */}
+      <section className="relative overflow-hidden bg-primary pt-32 pb-16 text-primary-foreground lg:pt-40 lg:pb-24">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-24 size-80 rounded-full border border-dashed border-amber-200/25"

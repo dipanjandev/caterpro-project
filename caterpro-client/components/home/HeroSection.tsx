@@ -128,7 +128,7 @@ export function HeroSection() {
         ref={sectionRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="relative flex min-h-[90svh] w-full items-center overflow-hidden border-b border-gold/30 bg-[linear-gradient(135deg,#4f0a1f_0%,#6b0f2b_42%,#881337_84%,#6b0f2b_100%)] lg:h-[90vh] lg:min-h-160"
+        className="relative flex min-h-[92svh] w-full items-center overflow-hidden border-b border-gold/30 bg-[linear-gradient(135deg,#4f0a1f_0%,#6b0f2b_42%,#881337_84%,#6b0f2b_100%)] lg:min-h-[92vh]"
       >
         {/* সূক্ষ্ম লাইন-গ্রিড ব্যাকগ্রাউন্ড */}
         <div
@@ -179,8 +179,8 @@ export function HeroSection() {
           <span className="absolute top-8 left-12 size-2 rounded-full bg-amber-300/65" />
         </div>
 
-        {/* মূল কনটেন্ট: বাম পাশে লেখা ও বাটন, ডান পাশে ২×২ ছবির কোলাজ */}
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-10">
+        {/* মূল কনটেন্ট: বাম পাশে লেখা ও বাটন, ডান পাশে ২×২ ছবির কোলাজ (ভাসমান fixed ন্যাভবারের নিচে পরিষ্কার জায়গা রাখা হয়েছে) */}
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 pt-28 pb-14 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:pt-28 lg:pb-12">
           {/* বাম কলাম: ব্র্যান্ড ব্যাজ, হেডলাইন, বিবরণ ও CTA বাটন */}
           <div className="flex flex-col items-center text-center lg:col-span-6 lg:items-start lg:text-left">
             <motion.div

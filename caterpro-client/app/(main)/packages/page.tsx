@@ -259,7 +259,7 @@ export default async function PackagesPage({
   ].join("|")
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+    <section className="mx-auto max-w-7xl px-4 pt-28 pb-10 sm:px-6 lg:px-8 lg:pt-32 lg:pb-12">
       {/* পেজ হেডার ও মোট প্যাকেজ সারসংক্ষেপ */}
       <div className="mb-8 flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">

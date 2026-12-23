@@ -130,8 +130,8 @@ export function NavBar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/85">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full px-3 pt-3 sm:px-6 lg:px-8">
+      <div className="pointer-events-auto mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/80 px-4 shadow-lg shadow-stone-900/5 ring-1 ring-stone-200/60 backdrop-blur-xl supports-backdrop-filter:bg-white/75 sm:px-6">
         {/* বাম পাশে ব্র্যান্ড লোগো */}
         <BrandLogo />
 
@@ -151,7 +151,7 @@ export function NavBar() {
                   "relative rounded-lg px-3.5 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "text-primary"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    : "text-muted-foreground hover:bg-white/75 hover:text-foreground"
                 )}
               >
                 {item.label}
@@ -159,7 +159,7 @@ export function NavBar() {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-3.5 -bottom-3.5 h-0.5 rounded-full bg-primary"
+                    className="absolute inset-x-3.5 bottom-0.5 h-0.5 rounded-full bg-primary"
                   />
                 )}
               </Link>
@@ -181,7 +181,7 @@ export function NavBar() {
                 render={
                   <Button
                     variant="outline"
-                    className="h-10 gap-2 rounded-lg border-border bg-card pr-2.5 pl-2 hover:bg-secondary"
+                    className="h-10 gap-2 rounded-lg border-border/80 bg-white/80 pr-2.5 pl-2 hover:bg-white"
                   />
                 }
               >

@@ -156,7 +156,7 @@ export default async function PackageDetailsPage({
 
   if (result.status === "error") {
     return (
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pt-28 pb-12 sm:px-6 lg:px-8">
         <Link
           href="/packages"
           className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
@@ -220,7 +220,7 @@ export default async function PackageDetailsPage({
   const managerHeading = manager?.businessName?.trim() || manager?.name || ""
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <section className="mx-auto max-w-7xl px-4 pt-28 pb-8 sm:px-6 lg:px-8 lg:pt-32 lg:pb-12">
       {/* প্যাকেজ তালিকায় ফিরে যাওয়ার লিংক */}
       <Link
         href="/packages"

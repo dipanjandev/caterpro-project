@@ -47,7 +47,7 @@ const CONTACT_DETAILS = [
  */
 export default function ContactPage() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <section className="mx-auto max-w-7xl px-4 pt-28 pb-12 sm:px-6 lg:px-8 lg:pt-32 lg:pb-16">
       <RevealOnScroll>
         <div className="mx-auto mb-12 max-w-2xl space-y-3 text-center">
           <p className="text-xs font-semibold tracking-widest text-gold uppercase">
